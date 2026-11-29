@@ -233,9 +233,14 @@ export const FacilitySwitcher = () => {
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen(!open)}
-        className="flex min-h-11 w-full min-w-0 items-center gap-1.5 rounded-field px-2 text-left text-xs font-semibold text-ink hover:bg-brand-wash focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand sm:text-sm"
+        className="flex min-h-12 w-full min-w-0 items-center gap-1.5 rounded-field px-1.5 text-left text-xs font-semibold text-ink hover:bg-brand-wash focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand sm:px-2 sm:text-sm"
       >
-        <span className="min-w-0 truncate">{facility.name}</span>
+        <span className="min-w-0">
+          <span className="block truncate">{facility.name}</span>
+          <span className="block truncate text-[11px] font-medium leading-tight text-ink-muted">
+            {facility.code}
+          </span>
+        </span>
         <Icon name="chevron-down" className="h-4 w-4 flex-none text-brand" />
       </button>
       {open

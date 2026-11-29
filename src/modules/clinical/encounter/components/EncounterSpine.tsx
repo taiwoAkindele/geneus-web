@@ -45,7 +45,7 @@ export const EncounterSpine = ({ enc }: { enc: EncounterState }) => (
               active,
               {
                 locked: 'bg-brand text-white',
-                active: 'bg-brand-accent-soft text-brand',
+                active: 'bg-brand-accent-soft text-brand-on-accent',
                 idle: 'bg-surface-high text-ink-muted',
               },
             )}`}

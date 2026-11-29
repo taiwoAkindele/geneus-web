@@ -315,8 +315,8 @@ export const ManageStaffScreen = () => {
   };
 
   return (
-    <div className="min-h-screen bg-surface">
-      <div className="mx-auto w-full max-w-md space-y-4 px-5 py-3 md:max-w-2xl lg:max-w-none lg:px-8">
+    <div className="bg-surface">
+      <div className="workspace-page space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-[24px] font-extrabold">Staff</h1>
           {canAdd ? (

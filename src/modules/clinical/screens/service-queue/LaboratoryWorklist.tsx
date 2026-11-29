@@ -192,7 +192,7 @@ export const LaboratoryWorklist = () => {
   };
 
   return (
-    <div className="mx-auto max-w-screen-2xl space-y-5 px-4 py-5 md:px-8">
+    <div className="workspace-page space-y-5">
       <header>
         <h1 className="text-[28px] font-extrabold">Laboratory</h1>
         <nav
@@ -247,7 +247,7 @@ export const LaboratoryWorklist = () => {
               type="button"
               aria-pressed={filter === key}
               onClick={() => update('filter', key)}
-              className="rounded-card border border-outline-soft bg-white p-2 text-left text-sm font-semibold aria-pressed:border-brand aria-pressed:bg-brand-wash sm:p-4"
+              className="rounded-card border border-outline-soft bg-surface-raised p-2 text-left text-sm font-semibold hover:border-outline aria-pressed:border-brand aria-pressed:bg-brand-wash sm:p-4"
             >
               <strong className="block text-2xl font-extrabold">{count}</strong>
               {label}
@@ -255,9 +255,9 @@ export const LaboratoryWorklist = () => {
           ))}
         </div>
       ) : null}
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+      <div className="workspace-grid items-start">
         <section
-          className={`${mobileDetail && detail ? 'hidden xl:block' : ''} min-w-0 rounded-card border border-outline-soft bg-white`}
+          className={`col-span-full min-w-0 rounded-card border border-outline-soft bg-surface-raised ${detail ? 'xl:col-span-8' : ''} ${mobileDetail && detail ? 'hidden xl:block' : ''}`}
           aria-label={results ? 'Published results' : 'Laboratory requests'}
         >
           <div className="space-y-3 p-4">
@@ -368,7 +368,7 @@ export const LaboratoryWorklist = () => {
         {detail ? (
           <aside
             aria-label="Selected request"
-            className={`${mobileDetail ? 'block' : 'hidden xl:block'} min-w-0 space-y-3 rounded-card border border-outline-soft bg-white p-4`}
+            className={`${mobileDetail ? 'block' : 'hidden xl:block'} col-span-full min-w-0 space-y-3 rounded-card border border-outline-soft bg-surface-raised p-4 xl:col-span-4`}
           >
             <Button
               className="xl:hidden"

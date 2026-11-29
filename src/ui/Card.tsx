@@ -8,13 +8,13 @@ type Props = {
 };
 
 /**
- * Surface card — white on a hairline outline, 16px radius (design Foundations).
+ * Raised surface with a hairline outline.
  * No shadow by default; the design leans on the border, not elevation.
  */
 export const Card = ({ children, className = '', padded = true }: Props) => {
   return (
     <div
-      className={`rounded-card border border-outline-soft bg-white ${padded ? 'p-4' : ''} ${className}`}
+      className={`rounded-card border border-outline-soft bg-surface-raised ${padded ? 'p-4' : ''} ${className}`}
     >
       {children}
     </div>

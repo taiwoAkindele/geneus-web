@@ -165,7 +165,7 @@ export const QuantityDispense = () => {
         </p>
       </div>
       {revised ? (
-        <p role="status" className="rounded-field bg-amber-50 p-3">
+        <p role="status" className="rounded-field bg-amber-bg p-3 text-amber-text">
           This discharge prescription was revised. Open the current prescription from Pharmacy for
           new supplies. Earlier returns and price follow-up stay here.
         </p>

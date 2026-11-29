@@ -231,7 +231,7 @@ export const ReferralScreen = () => {
               </div>
               <button
                 type="button"
-                className="flex-none rounded-[11px] bg-brand-accent-soft px-4 py-2.5 text-sm font-bold text-brand"
+                className="flex-none rounded-[11px] bg-brand-accent-soft px-4 py-2.5 text-sm font-bold text-brand-on-accent"
               >
                 Match &amp; admit
               </button>

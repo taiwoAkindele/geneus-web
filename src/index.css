@@ -1,17 +1,16 @@
+@import './theme.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Self-hosted variable fonts, bundled so the app renders fully offline.
-   The Google Fonts CDN the prototype used would simply fail to load with no
-   connection (and cost latency on 2G) — a non-starter for an offline-first
-   product. One woff2 per family covers the whole weight axis (latin subset). */
+/* Self-hosted variable fonts are precached with the PWA for offline shifts. */
 @font-face {
-  font-family: 'Hanken Grotesk';
+  font-family: 'Inter';
   font-style: normal;
-  font-weight: 400 800;
+  font-weight: 100 900;
   font-display: swap;
-  src: url('/fonts/hanken-grotesk.woff2') format('woff2');
+  src: url('/fonts/inter-variable.woff2') format('woff2');
 }
 @font-face {
   font-family: 'JetBrains Mono';
@@ -21,18 +20,82 @@
   src: url('/fonts/jetbrains-mono.woff2') format('woff2');
 }
 
-:root {
-  color-scheme: light;
+@layer base {
+  body {
+    @apply bg-surface font-sans text-sm text-ink antialiased;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid rgb(var(--color-focus));
+    outline-offset: 2px;
+  }
+
+  :where(input, select, textarea) {
+    accent-color: rgb(var(--color-brand));
+  }
 }
 
-body {
-  @apply bg-surface text-ink antialiased;
-  font-family: 'Hanken Grotesk', system-ui, sans-serif;
+@layer components {
+  .workspace-shell {
+    --app-header-h: calc(64px + env(safe-area-inset-top, 0px));
+    --workspace-gutter: 16px;
+    --workspace-columns: 4;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+
+  .workspace-page {
+    width: 100%;
+    max-width: 1536px;
+    margin-inline: auto;
+    padding: 24px var(--workspace-gutter, 16px);
+  }
+
+  .workspace-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--workspace-columns, 4), minmax(0, 1fr));
+    gap: var(--workspace-gutter, 16px);
+  }
+
+  .ui-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-field px-5 py-3 text-base font-semibold leading-6;
+  }
+
+  .form-control {
+    @apply w-full rounded-field border border-outline bg-surface-raised text-base leading-6 text-ink placeholder:text-ink-muted;
+  }
+
+  .form-control:hover:not(:disabled, [aria-invalid='true']) {
+    @apply border-brand;
+  }
+
+  .form-control[aria-invalid='true'] {
+    @apply border-danger;
+  }
+
+  .form-control:disabled {
+    @apply cursor-not-allowed bg-surface-container text-ink-muted;
+  }
+
+  @media (min-width: 768px) {
+    .workspace-shell {
+      --workspace-gutter: 24px;
+      --workspace-columns: 8;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .workspace-shell {
+      --workspace-gutter: 32px;
+      --workspace-columns: 12;
+    }
+  }
 }
 
 ::selection {
-  background: #9df5bd;
-  color: #002110;
+  background: rgb(var(--color-brand-tint));
+  color: rgb(var(--color-ink));
 }
 
 /* Wrong-PIN feedback: a short horizontal shake on the PIN dots. Kept in CSS so

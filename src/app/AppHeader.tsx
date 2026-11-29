@@ -60,7 +60,12 @@ const NotificationCenter = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-export const AppHeader = ({ onProfile }: { onProfile?: () => void }) => {
+type AppHeaderProps = {
+  onProfile?: () => void;
+  withSidebar?: boolean;
+};
+
+export const AppHeader = ({ onProfile, withSidebar = false }: AppHeaderProps) => {
   const navigate = useNavigate();
   const { user, shift, access, unreadCount, markAllRead } = useSession();
   const [open, setOpen] = useState(false);
@@ -76,29 +81,28 @@ export const AppHeader = ({ onProfile }: { onProfile?: () => void }) => {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-outline-soft bg-white px-3 sm:gap-3 md:gap-5 md:px-7">
+    <header className="sticky top-0 z-30 flex min-h-[var(--app-header-h,64px)] items-center gap-2 border-b border-outline-soft bg-surface-raised px-3 pt-[env(safe-area-inset-top)] sm:gap-3 lg:px-[var(--workspace-gutter,24px)]">
       {/* Facility identity */}
       <button
         type="button"
         onClick={() => navigate('/home')}
-        className="flex min-h-[44px] min-w-11 shrink-0 items-center gap-2"
+        className={`min-h-12 min-w-12 shrink-0 items-center gap-2 ${withSidebar ? 'hidden sm:flex lg:hidden' : 'flex'}`}
         aria-label="Geneus Health home"
       >
-        <span className="flex h-8 w-8 flex-none items-center justify-center rounded-[10px] bg-brand-accent-soft text-brand">
-          <Icon name="plus" className="h-6 w-6" />
+        <span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-brand text-white">
+          <Icon name="plus" className="h-5 w-5" />
         </span>
         <span className="hidden text-base font-extrabold text-brand sm:inline">Geneus Health</span>
       </button>
-      <span className="hidden h-6 w-px bg-outline-soft sm:block" />
       <FacilitySwitcher />
 
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
         <Link
           to="/sync"
           title="Sync & review"
-          className="inline-flex min-h-11 shrink-0 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+          className="inline-flex min-h-12 shrink-0 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
         >
-          <SyncPill />
+          <SyncPill className="max-w-28 leading-tight sm:max-w-none" />
         </Link>
 
         {/* Notification bell */}
@@ -108,7 +112,7 @@ export const AppHeader = ({ onProfile }: { onProfile?: () => void }) => {
             onClick={toggle}
             aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
             aria-expanded={open}
-            className="relative flex h-11 w-11 min-h-0 items-center justify-center rounded-full text-ink-soft active:bg-surface-container"
+            className="relative flex h-12 w-12 min-h-0 items-center justify-center rounded-full text-ink-soft hover:bg-surface active:bg-surface-container"
           >
             <Icon name="bell" className="h-[22px] w-[22px]" />
             {unreadCount > 0 ? (
@@ -130,7 +134,7 @@ export const AppHeader = ({ onProfile }: { onProfile?: () => void }) => {
             }
             aria-label="Your profile and sign out"
             aria-haspopup="dialog"
-            className="flex min-h-11 shrink-0 items-center gap-2 rounded-full px-1 text-sm font-semibold text-ink hover:bg-brand-wash"
+            className="flex min-h-12 min-w-12 shrink-0 items-center justify-center gap-2 rounded-full px-1 text-sm font-semibold text-ink hover:bg-brand-wash"
           >
             <Avatar tone="mint" size="sm">
               {user.initials}

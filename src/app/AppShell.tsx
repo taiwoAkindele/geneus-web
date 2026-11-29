@@ -1,34 +1,20 @@
-import { useEffect, useState, lazy, Suspense } from 'react';
+import { useEffect, useId, useState, lazy, Suspense } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-
-const CareContext = lazy(() =>
-  import('@/modules/operations/workforce/CareContext').then((m) => ({ default: m.CareContext })),
-);
-
 import { Avatar, Icon, Sheet } from '@/ui';
 import { useAuth, useAuthorizationContext, useSession } from '@/session';
 import { accessLabel } from '@/session/accessPolicy';
 import { rememberPlace } from '@/session/lastPlace';
+import { initializeTheme } from '@/theme';
 import { activeWorkspaceLink, rememberWorkspace, type WorkspaceId } from './workspaces';
 import { useWorkspace } from './useWorkspace';
 import { AppHeader, ShiftBanner, ShiftCountdownStrip } from './AppHeader';
 import { NotificationList } from './NotificationList';
+import { ThemePreferenceField } from './ThemePreferenceField';
+import { WorkspaceSidebar } from './WorkspaceSidebar';
 
-const NAV_ROW_TONES = {
-  dark: {
-    active: 'bg-white/15 font-bold text-white',
-    idle: 'font-semibold text-brand-on-dark hover:bg-white/10',
-  },
-  light: {
-    active: 'bg-brand-wash font-bold text-brand',
-    idle: 'font-semibold text-ink hover:bg-surface',
-  },
-};
-
-const NAV_ICON_TONES = {
-  dark: { active: 'text-brand-accent-soft', idle: 'text-white/80' },
-  light: { active: 'text-brand', idle: 'text-brand' },
-};
+const CareContext = lazy(() =>
+  import('@/modules/operations/workforce/CareContext').then((m) => ({ default: m.CareContext })),
+);
 
 /** The bottom bar has room for one word; these labels get a shorter name there. */
 const SHORT_NAV_LABELS: Record<string, string> = {
@@ -69,6 +55,7 @@ const ProfileSheet = ({ onClose }: { onClose: () => void }) => {
       </div>
 
       <div className="mt-4 flex flex-col gap-2">
+        <ThemePreferenceField />
         <button
           type="button"
           className="min-h-[44px] rounded-field border border-outline-soft px-4 py-3 text-left font-bold"
@@ -128,14 +115,14 @@ const ProfileSheet = ({ onClose }: { onClose: () => void }) => {
 
 /**
  * Home and every module this person can use, each opening to its pages. One
- * module is open at a time; the module of the current page opens on its own.
- * A one-page module goes straight to that page. Shared on the desktop sidebar
- * (dark) and the phone More sheet (light).
+ * module is open at a time in the More sheet; the current module opens on its own.
+ * A one-page module goes straight to that page.
  */
-const ModuleNav = ({ tone, onNavigate }: { tone: 'dark' | 'light'; onNavigate?: () => void }) => {
+const ModuleNav = ({ onNavigate }: { onNavigate?: () => void }) => {
   const { pathname, search } = useLocation();
   const { available, current } = useWorkspace();
   const context = useAuthorizationContext();
+  const navId = useId();
   const [open, setOpen] = useState<string | undefined>(current?.id);
   useEffect(() => {
     if (current) {
@@ -143,14 +130,11 @@ const ModuleNav = ({ tone, onNavigate }: { tone: 'dark' | 'light'; onNavigate?: 
     }
   }, [current?.id]);
 
-  const dark = tone === 'dark';
-  const theme = dark ? 'dark' : 'light';
-
   const row = (active: boolean) =>
-    `flex min-h-[48px] w-full items-center gap-3 rounded-field px-3 py-2.5 text-left text-sm ${NAV_ROW_TONES[theme][active ? 'active' : 'idle']}`;
+    `flex min-h-12 w-full items-center gap-3 rounded-field px-3 py-2.5 text-left text-sm ${active ? 'bg-brand-wash font-bold text-brand' : 'font-medium text-ink-soft hover:bg-surface hover:text-ink'}`;
 
   const iconTone = (active: boolean) =>
-    `h-5 w-5 shrink-0 ${NAV_ICON_TONES[theme][active ? 'active' : 'idle']}`;
+    `h-5 w-5 shrink-0 ${active ? 'text-brand' : 'text-ink-muted'}`;
 
   // Choosing a page inside a module keeps that module current, including pages several modules share.
   const enter = (id: WorkspaceId) => {
@@ -191,14 +175,14 @@ const ModuleNav = ({ tone, onNavigate }: { tone: 'dark' | 'light'; onNavigate?: 
         }
 
         const expanded = open === workspace.id;
-        const panel = `module-pages-${workspace.id}`;
+        const panel = `${navId}-${workspace.id}`;
 
         return (
           <div key={workspace.id}>
             <button
               type="button"
               aria-expanded={expanded}
-              aria-controls={panel}
+              aria-controls={expanded ? panel : undefined}
               onClick={() => setOpen(expanded ? undefined : workspace.id)}
               className={row(here && !expanded)}
             >
@@ -212,7 +196,7 @@ const ModuleNav = ({ tone, onNavigate }: { tone: 'dark' | 'light'; onNavigate?: 
             {expanded ? (
               <ul
                 id={panel}
-                className={`mb-1 mt-0.5 space-y-0.5 border-l ${dark ? 'border-white/20' : 'border-outline-soft'} ml-5 pl-2`}
+                className="mb-1 ml-5 mt-0.5 space-y-0.5 border-l border-outline-soft pl-2"
               >
                 {workspace.links.map((item) => {
                   const active = item.key === activeKey;
@@ -240,13 +224,6 @@ const ModuleNav = ({ tone, onNavigate }: { tone: 'dark' | 'light'; onNavigate?: 
   );
 };
 
-/** Desktop navigation on every page. Profile and sign-out live in the top bar. */
-const Sidebar = () => (
-  <aside className="sticky top-0 hidden h-screen w-[248px] flex-none flex-col overflow-y-auto bg-brand px-3 py-5 text-white lg:flex">
-    <ModuleNav tone="dark" />
-  </aside>
-);
-
 const MoreSheet = ({
   onClose,
   onAlerts,
@@ -265,7 +242,7 @@ const MoreSheet = ({
 
   return (
     <Sheet title="Menu" eyebrow="Modules and pages" onClose={onClose}>
-      <ModuleNav tone="light" onNavigate={onClose} />
+      <ModuleNav onNavigate={onClose} />
       <div className="mt-4 border-t border-outline-soft pt-3">
         <button
           type="button"
@@ -302,7 +279,7 @@ const BottomBar = ({ onMore }: { onMore: () => void }) => {
   return (
     <nav
       aria-label={`${current?.label ?? 'App'} mobile navigation`}
-      className="flex items-stretch justify-around border-t border-outline-soft bg-white px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
+      className="flex items-stretch justify-around border-t border-outline-soft bg-surface-raised px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
     >
       <Link
         to="/home"
@@ -394,11 +371,13 @@ export const AppShell = () => {
   const { current } = useWorkspace();
   // The billing workspace already owns its main landmark.
   const Content = pathname === '/billing' ? 'div' : 'main';
+
+  useEffect(initializeTheme, []);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [pathname]);
 
-  const { unreadCount, markAllRead, shift, user, facility } = useSession();
+  const { unreadCount, markAllRead, user, facility } = useSession();
   const { search } = useLocation();
   useEffect(() => {
     rememberPlace(user.staffId, facility.code, pathname + search);
@@ -408,31 +387,24 @@ export const AppShell = () => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
-  // Reserve space for the fixed dock, including a shift warning when one is due.
-  const ending = Boolean(shift && shift.minutesLeft <= 30);
-
   const openAlerts = () => {
     markAllRead();
     setAlertsOpen(true);
   };
 
   return (
-    <div className="flex min-h-screen bg-surface">
+    <div className="workspace-shell flex bg-surface">
       <a
         href="#main-content"
-        className="sr-only z-50 rounded-field bg-white p-3 font-bold text-brand focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+        className="sr-only z-50 rounded-field bg-surface-raised p-3 font-bold text-brand focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
       >
         Skip to content
       </a>
-      <Sidebar />
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col [--app-header-h:64px]">
-        <AppHeader onProfile={() => setProfileOpen(true)} />
+      <WorkspaceSidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppHeader onProfile={() => setProfileOpen(true)} withSidebar />
         <ShiftBanner />
-        <Content
-          id="main-content"
-          tabIndex={-1}
-          className={`flex-1 outline-none ${current && ending ? 'pb-44 lg:pb-0' : 'pb-24 lg:pb-0'}`}
-        >
+        <Content id="main-content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
           {current?.id === 'clinical' ? (
             <Suspense fallback={null}>
               <CareContext />
@@ -440,7 +412,7 @@ export const AppShell = () => {
           ) : null}
           <Outlet />
         </Content>
-        <div className="fixed inset-x-0 bottom-0 z-30 lg:hidden">
+        <div className="sticky bottom-0 z-30 lg:hidden">
           {current ? <ShiftCountdownStrip /> : null}
           <BottomBar onMore={() => setMoreOpen(true)} />
         </div>

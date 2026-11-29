@@ -8,13 +8,13 @@ import type { ReactNode } from 'react';
 // actually left the device, which undercuts the offline-honesty promise.
 export type SyncStatus = 'synced' | 'pending' | 'syncing' | 'offline' | 'error';
 
-const MAP: Record<SyncStatus, { cls: string; dot: string; label: string }> = {
-  synced: { cls: 'bg-brand-tint text-brand', dot: 'bg-brand-strong', label: 'Up to date' },
+const MAP: Record<SyncStatus, { cls: string; label: string }> = {
+  synced: { cls: 'bg-brand-tint text-brand', label: 'Up to date' },
   // Amber = "safe, saved on this device, will sync" — never an error.
-  pending: { cls: 'bg-amber-bg text-amber-text', dot: 'bg-amber', label: 'Waiting to sync' },
-  syncing: { cls: 'bg-slate-bg text-slate-text', dot: 'bg-slate', label: 'Syncing…' },
-  offline: { cls: 'bg-amber-bg text-amber-text', dot: 'bg-amber', label: 'Offline' },
-  error: { cls: 'bg-danger-bg text-danger-strong', dot: 'bg-danger', label: 'Not synced' },
+  pending: { cls: 'bg-amber-bg text-amber-text', label: 'Waiting to sync' },
+  syncing: { cls: 'bg-slate-bg text-slate-text', label: 'Syncing…' },
+  offline: { cls: 'bg-amber-bg text-amber-text', label: 'Offline' },
+  error: { cls: 'bg-danger-bg text-danger-strong', label: 'Not synced' },
 };
 
 type Props = {
@@ -35,7 +35,7 @@ export const StatusPill = ({ status, children, className = '' }: Props) => {
     <span
       className={`inline-flex min-h-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${s.cls} ${className}`}
     >
-      <span className={`h-2 w-2 flex-none rounded-full ${s.dot}`} />
+      <span aria-hidden="true" className="h-2 w-2 flex-none rounded-full bg-current" />
       {children ?? s.label}
     </span>
   );

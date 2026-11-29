@@ -13,7 +13,7 @@ import {
   VISIT_TYPE_NAMES,
   type EncounterEntry,
 } from '@shared';
-import { useLiveQuery, AuthorizationError } from '@/data';
+import { useLiveQuery, useSyncStatus, AuthorizationError } from '@/data';
 import {
   CARE_SERVICE_WATCH,
   careServiceName,
@@ -21,7 +21,7 @@ import {
   type CareVisitChoice,
 } from '@/data/repos/careServices';
 import { CareServiceVisitFields } from '@/modules/front-desk/careServices';
-import { ActionMenu, Button, TextAreaField, TextField, useToast } from '@/ui';
+import { ActionMenu, Banner, Button, TextAreaField, TextField, useToast } from '@/ui';
 import { VisitProgrammeDetails } from '@/modules/reports/registers';
 import { useAuthorizationContext, useSession } from '@/session';
 import {
@@ -133,6 +133,8 @@ const EncounterRecord = ({
   const toast = useToast();
   const { user } = useSession();
   const context = useAuthorizationContext();
+  const sync = useSyncStatus();
+  const offline = sync.pendingKnown && !sync.connected && !sync.connecting;
   const canRecord = context.permissions.includes('encounter:record');
   const patient = usePatient(patientId);
   const [selected, setSelected] = useState<StepKey | undefined>(initialTask);
@@ -767,7 +769,12 @@ const EncounterRecord = ({
   };
 
   return (
-    <div className="min-h-screen bg-white px-4 pb-8 pt-4 md:px-8">
+    <div className="workspace-page">
+      {offline ? (
+        <Banner title="Working offline" className="mb-4" compact>
+          Signed entries are visible elsewhere after sync.
+        </Banner>
+      ) : null}
       <button
         type="button"
         className="mb-4 min-h-[44px] font-bold text-brand"
@@ -775,17 +782,17 @@ const EncounterRecord = ({
       >
         {renderBackLabel()}
       </button>
-      <header className="border-b border-outline-soft pb-4">
+      <header className="rounded-card border border-outline-soft bg-surface-raised p-4 sm:p-5">
         <div className="flex flex-wrap justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-extrabold">{record.fullName}</h1>
-            <p className="mt-1 break-all font-mono text-sm text-ink-soft">{record.patientId}</p>
+          <div className="min-w-0">
+            <h1 className="break-words text-2xl font-bold">{record.fullName}</h1>
+            <p className="mt-1 break-words font-mono text-sm text-ink-soft">{record.patientId}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <Button
               variant="outlined"
               fullWidth={false}
-              className="min-h-[44px] px-3 py-3 text-sm"
+              className="min-w-0 flex-1 px-2 text-sm sm:flex-none sm:px-3"
               onClick={() => navigate(patientChartPath(patientId, 'history', { show: 'chart' }))}
             >
               Full medical chart
@@ -794,7 +801,7 @@ const EncounterRecord = ({
               <Button
                 variant="outlined"
                 fullWidth={false}
-                className="min-h-[44px] px-3 py-3 text-sm"
+                className="min-w-0 flex-1 px-2 text-sm sm:flex-none sm:px-3"
                 onClick={viewSaved}
               >
                 View signed entries
@@ -890,10 +897,10 @@ const EncounterRecord = ({
           it before signing.
         </p>
       ) : null}
-      <div className="grid items-start gap-6 lg:grid-cols-[210px_minmax(0,1fr)] xl:grid-cols-[210px_minmax(0,1fr)_300px]">
+      <div className="workspace-grid items-start">
         <nav
           aria-label="Visit tasks"
-          className="flex gap-2 overflow-x-auto border-b border-outline-soft pb-3 lg:row-span-2 lg:flex-col lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4 xl:row-span-1"
+          className="col-span-full flex min-w-0 gap-2 overflow-x-auto rounded-card border border-outline-soft bg-surface-raised p-2 lg:col-span-3 lg:row-span-2 lg:flex-col xl:col-span-2 xl:row-span-1"
         >
           {steps.map((step) => {
             const saved = Boolean(enc.sig[step.key]);
@@ -927,7 +934,7 @@ const EncounterRecord = ({
                 }
                 aria-current={chosen.key === step.key ? 'step' : undefined}
                 onClick={() => choose(step.key)}
-                className={`min-h-[60px] shrink-0 rounded-field px-3 py-3 text-left text-sm disabled:opacity-60 ${chosen.key === step.key ? 'bg-brand-wash font-bold text-brand' : 'text-ink-soft'}`}
+                className={`min-h-[60px] shrink-0 rounded-field px-3 py-3 text-left text-sm focus-visible:outline-offset-[-2px] disabled:opacity-60 ${chosen.key === step.key ? 'bg-brand-wash font-bold text-brand' : 'text-ink-soft hover:bg-surface'}`}
               >
                 <span className="block font-bold">{step.short}</span>
                 <span className="mt-1 block text-xs">{renderStepStatus()}</span>
@@ -939,9 +946,12 @@ const EncounterRecord = ({
           enc={enc}
           visitSteps={steps.map((step) => step.key)}
           current={chosen.key}
-          className="min-w-0 lg:col-start-2 xl:sticky xl:top-4 xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto"
+          className="col-span-full min-w-0 lg:col-span-9 lg:col-start-4 xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:col-span-3 xl:col-start-10 xl:row-start-1 xl:max-h-[calc(100dvh-var(--app-header-h)-2rem)] xl:overflow-y-auto"
         />
-        <section className="min-w-0 lg:col-start-2 xl:row-start-1" aria-label="Current task">
+        <section
+          aria-label="Current task"
+          className="col-span-full min-w-0 rounded-card border border-outline-soft bg-surface-raised p-4 sm:p-5 lg:col-span-9 lg:col-start-4 xl:col-span-7 xl:col-start-3 xl:row-start-1"
+        >
           <h2
             ref={heading}
             tabIndex={-1}

@@ -15,6 +15,7 @@ type Props = {
   children?: ReactNode;
   /** Glyph shown in the leading square (defaults to "!"). */
   icon?: ReactNode;
+  compact?: boolean;
   className?: string;
 };
 
@@ -23,19 +24,29 @@ type Props = {
  * everything is saved on this device"). Amber by default; `info`/`success` reuse
  * the same shape for other tones.
  */
-export const Banner = ({ tone = 'amber', title, children, icon = '!', className = '' }: Props) => {
+export const Banner = ({
+  tone = 'amber',
+  title,
+  children,
+  icon = '!',
+  compact = false,
+  className = '',
+}: Props) => {
   const t = TONES[tone];
 
   return (
-    <div className={`flex items-start gap-3.5 rounded-card border p-4 ${t.box} ${className}`}>
+    <div
+      className={`flex rounded-card border ${compact ? 'items-center gap-2 px-3 py-2' : 'items-start gap-3.5 p-4'} ${t.box} ${className}`}
+    >
       <div
-        className={`flex h-10 w-10 flex-none items-center justify-center rounded-[10px] text-lg font-extrabold text-white ${t.icon}`}
+        aria-hidden="true"
+        className={`flex flex-none items-center justify-center rounded-lg font-extrabold text-white ${compact ? 'h-7 w-7 text-sm' : 'h-10 w-10 text-lg'} ${t.icon}`}
       >
         {icon}
       </div>
       <div className={t.text}>
-        <div className="text-[15px] font-bold">{title}</div>
-        {children ? <div className="mt-0.5 text-[13px] opacity-90">{children}</div> : null}
+        <div className="text-sm font-bold">{title}</div>
+        {children ? <div className="text-[13px] leading-normal">{children}</div> : null}
       </div>
     </div>
   );

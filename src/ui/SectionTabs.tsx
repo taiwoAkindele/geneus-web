@@ -67,7 +67,7 @@ export const SectionTabs = <T extends string>({
           type="button"
           aria-current={value === option.value ? 'page' : undefined}
           onClick={() => onChange(option.value)}
-          className={`min-h-[52px] shrink-0 border-b-2 px-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-brand ${value === option.value ? 'border-brand text-brand' : 'border-transparent text-ink-soft hover:text-brand'}`}
+          className={`min-h-[52px] shrink-0 border-b-2 px-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-focus ${value === option.value ? 'border-brand text-brand' : 'border-transparent text-ink-soft hover:bg-surface-container hover:text-brand'}`}
         >
           {option.label}
           {option.count !== undefined ? (

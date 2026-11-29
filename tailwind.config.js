@@ -1,71 +1,82 @@
+const color = (name) => `rgb(var(--color-${name}) / <alpha-value>)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
-      // Geneus Health design system tokens (design/Geneus Health Design System.dc.html).
-      // One calm green as the single point of brand emphasis; everything else is
-      // a high-contrast neutral or a semantic (amber = safe-offline, red = error,
-      // slate = in-transit). Built for bright sun and low-cost screens.
       colors: {
         brand: {
-          DEFAULT: '#00502e', // primary
-          dark: '#003d22', // pressed / active
-          strong: '#006b3f', // brighter green — labels, dots, section numbers
-          tint: '#dcefe2', // light green surface (secondary button, chips)
-          wash: '#f0faf3', // faint selected background
-          accent: '#8af5b4', // mint — highlights on dark
-          'accent-soft': '#9df5bd', // mint — logo / on primary
-          'on-dark': '#c8e9d5', // body text on primary green
-          'on-dark-muted': '#81d9a2',
+          DEFAULT: color('brand'),
+          dark: color('brand-pressed'),
+          strong: color('brand-strong'),
+          tint: color('brand-tint'),
+          wash: color('brand-wash'),
+          accent: color('brand-accent'),
+          'accent-soft': color('brand-accent-soft'),
+          'on-accent': color('brand-on-accent'),
+          'on-dark': color('brand-on-dark'),
+          'on-dark-muted': color('brand-on-dark-muted'),
         },
-        // Warning / pending — "safe, saved on this device, will sync". Never an error.
+        focus: color('focus'),
         amber: {
-          DEFAULT: '#8a5a00',
-          text: '#7a4f00',
-          bg: '#fdeecb',
-          border: '#f0d79a',
+          DEFAULT: color('amber'),
+          text: color('amber-text'),
+          bg: color('amber-bg'),
+          border: color('amber-border'),
         },
-        // Error
         danger: {
-          DEFAULT: '#ba1a1a',
-          strong: '#93000a',
-          bg: '#ffdad6',
+          DEFAULT: color('danger'),
+          strong: color('danger-strong'),
+          bg: color('danger-bg'),
         },
-        // Tertiary / in-transit (syncing, incoming referrals)
         slate: {
-          DEFAULT: '#394750',
-          text: '#2c3b52',
-          bg: '#dde3f0',
+          DEFAULT: color('slate'),
+          text: color('slate-text'),
+          bg: color('slate-bg'),
         },
-        // Neutral surfaces (light → dark)
         surface: {
-          DEFAULT: '#f8f9fa', // app screen background
-          container: '#edeeef',
-          high: '#e1e3e4',
-          muted: '#f3f4f5', // inset panels
+          DEFAULT: color('surface'),
+          raised: color('surface-raised'),
+          container: color('surface-container'),
+          high: color('surface-high'),
+          muted: color('surface-muted'),
         },
-        // Ink / text
         ink: {
-          DEFAULT: '#191c1d', // on-surface
-          soft: '#3f4941', // on-surface-variant
-          muted: '#556259', // secondary text: normal-text contrast on all neutral surfaces
+          DEFAULT: color('ink'),
+          soft: color('ink-soft'),
+          muted: color('ink-muted'),
         },
-        // Borders
         outline: {
-          DEFAULT: '#bec9bf', // field / control borders
-          soft: '#e1e3e4', // hairline card borders
-          hair: '#d9dadb',
+          DEFAULT: color('outline'),
+          soft: color('outline-soft'),
+          hair: color('outline-hair'),
         },
       },
+      backgroundColor: {
+        // Existing screens use bg-white for cards and fields. Only the
+        // background utility follows the raised surface; text-white stays white.
+        white: color('surface-raised'),
+        brand: {
+          DEFAULT: color('brand-action'),
+          hover: color('brand-hover'),
+          strong: color('brand-hover'),
+        },
+        amber: { DEFAULT: color('amber-fill') },
+        danger: { DEFAULT: color('danger-fill') },
+        slate: { DEFAULT: color('slate-fill') },
+      },
       fontFamily: {
-        sans: ['"Hanken Grotesk"', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+      },
+      fontSize: {
+        sm: ['0.875rem', { lineHeight: '1.375rem' }],
       },
       borderRadius: {
         field: '12px', // inputs, buttons
-        card: '16px', // cards, panels
-        sheet: '26px', // bottom sheets
+        card: '12px', // cards, panels
+        sheet: '12px', // bottom sheets
         phone: '42px', // device frame (design canvas)
       },
       boxShadow: {

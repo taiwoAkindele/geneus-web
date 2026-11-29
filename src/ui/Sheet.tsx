@@ -197,7 +197,7 @@ export const Sheet = ({
       className={`fixed inset-0 m-0 h-[100dvh] max-h-none w-screen max-w-none flex-col justify-end border-0 bg-transparent p-0 text-ink backdrop:bg-black/40 open:flex ${placement === 'side' ? 'sm:items-end sm:justify-start' : 'sm:items-center sm:justify-center sm:p-6'}`}
     >
       <div
-        className={`relative w-full overflow-auto bg-white px-5 pb-6 pt-5 shadow-sheet ${placement === 'side' ? `h-[100dvh] max-h-[100dvh] ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} sm:border-l sm:border-outline-soft` : 'max-h-[90dvh] rounded-t-sheet sm:max-w-lg sm:rounded-sheet'}`}
+        className={`relative w-full overflow-auto overscroll-contain bg-surface-raised px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 shadow-sheet ${placement === 'side' ? `h-[100dvh] max-h-[100dvh] ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} sm:border-l sm:border-outline-soft` : 'max-h-[90dvh] rounded-t-sheet sm:max-w-lg sm:rounded-sheet'}`}
       >
         <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-outline-hair sm:hidden" />
         {title || eyebrow ? (
@@ -224,7 +224,7 @@ export const Sheet = ({
               onClick={close}
               disabled={closeDisabled}
               aria-label="Close"
-              className="flex h-11 w-11 min-h-0 flex-none items-center justify-center rounded-full text-ink-soft disabled:opacity-50"
+              className="flex h-12 w-12 min-h-0 flex-none items-center justify-center rounded-full text-ink-soft hover:bg-surface-container disabled:opacity-50"
             >
               <Icon name="close" className="h-5 w-5" />
             </button>

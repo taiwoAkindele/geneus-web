@@ -1,0 +1,82 @@
+:root {
+  color-scheme: light;
+
+  --color-surface: 246 248 247;
+  --color-surface-raised: 255 255 255;
+  --color-surface-container: 239 243 241;
+  --color-surface-high: 225 232 228;
+  --color-surface-muted: 244 247 245;
+  --color-ink: 25 44 35;
+  --color-ink-soft: 61 80 71;
+  --color-ink-muted: 83 102 93;
+  --color-outline: 115 132 125;
+  --color-outline-soft: 225 232 228;
+  --color-outline-hair: 203 213 208;
+
+  --color-brand: 25 85 72;
+  --color-brand-strong: 32 107 89;
+  --color-brand-action: 25 85 72;
+  --color-brand-hover: 32 107 89;
+  --color-brand-pressed: 20 67 59;
+  --color-brand-tint: 217 240 231;
+  --color-brand-wash: 240 250 246;
+  --color-brand-accent: 179 222 205;
+  --color-brand-accent-soft: 217 240 231;
+  --color-brand-on-accent: 25 85 72;
+  --color-brand-on-dark: 225 244 237;
+  --color-brand-on-dark-muted: 179 222 205;
+  --color-focus: 32 107 89;
+
+  --color-amber: 131 81 0;
+  --color-amber-fill: 131 81 0;
+  --color-amber-text: 116 72 0;
+  --color-amber-bg: 255 244 224;
+  --color-amber-border: 219 181 116;
+  --color-danger: 163 40 33;
+  --color-danger-fill: 163 40 33;
+  --color-danger-strong: 138 29 23;
+  --color-danger-bg: 255 239 237;
+  --color-slate: 66 89 121;
+  --color-slate-fill: 66 89 121;
+  --color-slate-text: 53 74 107;
+  --color-slate-bg: 235 240 248;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-surface: 16 29 24;
+  --color-surface-raised: 25 44 35;
+  --color-surface-container: 41 60 51;
+  --color-surface-high: 53 72 63;
+  --color-surface-muted: 21 36 30;
+  --color-ink: 240 247 243;
+  --color-ink-soft: 219 231 224;
+  --color-ink-muted: 179 200 189;
+  --color-outline: 114 138 126;
+  --color-outline-soft: 57 77 67;
+  --color-outline-hair: 80 102 90;
+
+  --color-brand: 170 225 204;
+  --color-brand-strong: 190 235 216;
+  --color-brand-action: 32 107 89;
+  --color-brand-hover: 37 114 95;
+  --color-brand-pressed: 25 85 72;
+  --color-brand-tint: 33 78 63;
+  --color-brand-wash: 29 59 49;
+  --color-focus: 170 225 204;
+
+  --color-amber: 245 199 125;
+  --color-amber-fill: 131 81 0;
+  --color-amber-text: 255 215 153;
+  --color-amber-bg: 65 46 23;
+  --color-amber-border: 153 113 53;
+  --color-danger: 255 163 155;
+  --color-danger-fill: 163 40 33;
+  --color-danger-strong: 255 184 177;
+  --color-danger-bg: 70 36 35;
+  --color-slate: 174 200 238;
+  --color-slate-fill: 66 89 121;
+  --color-slate-text: 200 219 247;
+  --color-slate-bg: 34 51 74;
+}

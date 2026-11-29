@@ -107,7 +107,7 @@ export const DataTable = <T,>({
   const visible = paged ? shown : shown.slice(activePage * pageSize, (activePage + 1) * pageSize);
 
   return (
-    <div className="overflow-x-auto rounded-card border border-outline-soft bg-white">
+    <div className="overflow-x-auto rounded-card border border-outline-soft bg-surface-raised">
       <table className="w-full border-collapse text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="border-b border-outline bg-surface-container text-[12px] text-ink-soft">

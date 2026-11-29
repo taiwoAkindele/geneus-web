@@ -3,7 +3,7 @@ type Size = 'sm' | 'md' | 'lg';
 
 const TONES: Record<Tone, string> = {
   green: 'bg-brand-tint text-brand',
-  mint: 'bg-brand-accent-soft text-brand',
+  mint: 'bg-brand-accent-soft text-brand-on-accent',
   slate: 'bg-slate-bg text-slate-text',
   amber: 'bg-amber-bg text-amber-text',
   muted: 'bg-surface-high text-ink-muted',

@@ -5,7 +5,7 @@ type Option = { value: string; label: string };
 
 type Props = SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
-  options: Option[];
+  options: readonly Option[];
   error?: string;
   help?: FieldExplanation;
 };
@@ -13,8 +13,7 @@ type Props = SelectHTMLAttributes<HTMLSelectElement> & {
 /**
  * Labelled select. Forwards its ref so React Hook Form's `register()` can be
  * spread directly onto it. Native <select> is kept deliberately — it is the
- * lightest, most reliable picker on a low-end offline phone. Styling matches
- * TextField (1.5px outline, 12px radius, 16px text) plus a caret.
+ * lightest, most reliable picker on a low-end offline phone.
  */
 export const SelectField = forwardRef<HTMLSelectElement, Props>(function SelectField(
   { label, options, error, help, id, className = '', 'aria-describedby': describedBy, ...props },
@@ -43,9 +42,7 @@ export const SelectField = forwardRef<HTMLSelectElement, Props>(function SelectF
             [describedBy, help ? helpId : '', error ? errorId : ''].filter(Boolean).join(' ') ||
             undefined
           }
-          className={`w-full appearance-none rounded-field border-[1.5px] bg-white px-4 py-3.5 pr-10 text-base text-ink outline-none focus:border-2 focus:border-brand ${
-            error ? 'border-2 border-danger' : 'border-outline'
-          } ${className}`}
+          className={`form-control appearance-none px-4 py-3 pr-10 ${className}`}
           {...props}
         >
           {options.map((o) => (

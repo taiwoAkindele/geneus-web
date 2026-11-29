@@ -2,7 +2,10 @@ import '@/lib/platform';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { isPublicPath } from '@/public/publicPath';
+import { initializeTheme } from '@/theme';
 import '@/index.css';
+
+initializeTheme();
 
 const root = ReactDOM.createRoot(document.getElementById('root')!);
 

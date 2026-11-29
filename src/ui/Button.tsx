@@ -10,12 +10,13 @@ type Variant =
   | 'danger-outline'; // red border (e.g. "End shift now")
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-brand text-white shadow-card active:bg-brand-dark',
-  secondary: 'bg-brand-tint text-brand active:brightness-95',
-  outlined: 'border-[1.5px] border-outline bg-white text-brand active:bg-brand-tint',
-  ghost: 'text-brand active:bg-brand-tint',
-  danger: 'text-danger active:bg-danger-bg',
-  'danger-outline': 'border-[1.5px] border-danger text-danger active:bg-danger-bg',
+  primary: 'bg-brand text-white hover:bg-brand-hover active:bg-brand-dark',
+  secondary: 'bg-brand-tint text-brand hover:bg-brand-wash active:bg-surface-high',
+  outlined:
+    'border border-outline bg-surface-raised text-brand hover:bg-brand-wash active:bg-brand-tint',
+  ghost: 'text-brand hover:bg-brand-wash active:bg-brand-tint',
+  danger: 'text-danger hover:bg-danger-bg active:bg-danger-bg',
+  'danger-outline': 'border border-danger text-danger hover:bg-danger-bg active:bg-danger-bg',
 };
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -50,12 +51,14 @@ export const Button = ({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-2 rounded-field px-5 py-4 text-base font-bold leading-none disabled:opacity-50 ${
+      className={`ui-button disabled:cursor-not-allowed disabled:opacity-50 ${
         fullWidth ? 'w-full' : ''
       } ${VARIANTS[variant]} ${className}`}
       {...props}
     >
-      {loading ? <Loader2 aria-hidden className="h-5 w-5 flex-none animate-spin" /> : null}
+      {loading ? (
+        <Loader2 aria-hidden className="h-5 w-5 flex-none motion-safe:animate-spin" />
+      ) : null}
       {children}
     </button>
   );

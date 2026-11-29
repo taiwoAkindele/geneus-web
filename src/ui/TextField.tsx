@@ -13,8 +13,7 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
  * spread directly onto it. Single responsibility: render one input + its
  * label/hint/error.
  *
- * Design: label 13/600 on-surface-variant; field 1.5px outline, 12px radius,
- * 16px text; focus is a 2px primary ring; error is a 2px red border.
+ * The field shares its theme, focus and validation states with other controls.
  */
 export const TextField = forwardRef<HTMLInputElement, Props>(function TextField(
   { label, hint, error, help, id, className = '', 'aria-describedby': describedBy, ...props },
@@ -63,9 +62,7 @@ export const TextField = forwardRef<HTMLInputElement, Props>(function TextField(
             .filter(Boolean)
             .join(' ') || undefined
         }
-        className={`w-full rounded-field border-[1.5px] bg-white px-4 py-3.5 text-base text-ink outline-none focus:border-2 focus:border-brand ${
-          error ? 'border-2 border-danger' : 'border-outline'
-        } ${className}`}
+        className={`form-control px-4 py-3 ${className}`}
         {...props}
       />
       {renderHelp()}

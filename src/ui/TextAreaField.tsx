@@ -34,7 +34,7 @@ export const TextAreaField = forwardRef<HTMLTextAreaElement, Props>(function Tex
           [describedBy, help ? helpId : '', error ? errorId : ''].filter(Boolean).join(' ') ||
           undefined
         }
-        className={`w-full rounded-field border-[1.5px] bg-white p-3.5 text-base leading-relaxed text-ink outline-none focus:border-2 focus:border-brand placeholder:text-ink-muted ${error ? 'border-danger' : 'border-outline'} ${className}`}
+        className={`form-control px-4 py-3 ${className}`}
         {...props}
       />
       {error ? (
