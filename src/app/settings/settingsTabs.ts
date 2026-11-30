@@ -43,7 +43,7 @@ export const settingsTabsFor = (context: Viewer): SettingsTab[] => [
     ? [
         {
           key: 'facility',
-          label: 'Facility',
+          label: 'Facility & services',
           description: 'Facility details, care services, teams and places.',
           to: '/settings/facility',
           icon: 'referrals' as IconName,
@@ -56,7 +56,7 @@ export const settingsTabsFor = (context: Viewer): SettingsTab[] => [
     ? [
         {
           key: 'scheduling',
-          label: 'Staff scheduling & coverage',
+          label: 'Roster & coverage',
           description: 'Sign-in windows and service coverage for the whole facility.',
           to: '/settings/scheduling',
           icon: 'clock' as IconName,
@@ -69,7 +69,7 @@ export const settingsTabsFor = (context: Viewer): SettingsTab[] => [
     ? [
         {
           key: 'billing',
-          label: 'Billing',
+          label: 'Billing settings',
           description: "Bank transfers: the payment provider and the hospital's account.",
           to: '/settings/billing',
           icon: 'finance' as IconName,
@@ -91,7 +91,7 @@ export const settingsTabsFor = (context: Viewer): SettingsTab[] => [
     ? [
         {
           key: 'organization',
-          label: 'Organization',
+          label: 'Organisation & facilities',
           description: 'Linked facilities, and staff access requests from them.',
           to: '/settings/organization',
           icon: 'referrals' as IconName,

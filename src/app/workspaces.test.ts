@@ -36,23 +36,28 @@ describe('module workspaces', () => {
       workspacesFor(context('facility_admin'))
         .find((w) => w.id === 'staff')
         ?.links.map((l) => l.to),
-    ).toEqual(['/admin/staff']);
+    ).toEqual(['/admin/staff', '/settings/scheduling']);
+
+    expect(
+      workspacesFor(context('facility_admin'))
+        .find((w) => w.id === 'staff')
+        ?.links.map((l) => l.label),
+    ).toEqual(['People & access', 'Roster & coverage']);
 
     expect(
       workspacesFor(context('facility_admin'))
         .find((w) => w.id === 'settings')
         ?.links.map((l) => l.label),
     ).toEqual([
-      'Facility',
-      'Staff scheduling & coverage',
-      'Billing',
+      'Facility & services',
+      'Billing settings',
       'Devices',
-      'Organization',
+      'Organisation & facilities',
       'Account & security',
     ]);
   });
 
-  it('keeps facility-wide workforce planning in Settings, reachable by clinicians running intake without a Settings menu', () => {
+  it('lists facility-wide workforce planning under Staff, reachable by clinicians running intake without a menu entry', () => {
     // Clinicians open walk-in intake from Coverage: the page is theirs to reach, but no Settings entry appears in their sidebar.
     const nurse = context('nurse');
     expect(settingsTabsFor(nurse).find((tab) => tab.key === 'scheduling')).toMatchObject({
@@ -65,14 +70,20 @@ describe('module workspaces', () => {
     expect(schedulingPlanner(context('facility_admin'))).toBe(true);
     // A cashier neither plans nor runs sessions.
     expect(settingsTabsFor(context('cashier')).map((tab) => tab.key)).not.toContain('scheduling');
-    // The Staff module is the directory only; old Staff tab addresses belong to Staff and redirect from there.
+    // The roster keeps its Settings address, but its menu place and module are Staff.
     expect(
       workspaceForLocation(
         '/settings/scheduling',
         '?view=coverage',
         workspacesFor(context('facility_admin')),
       )?.id,
-    ).toBe('settings');
+    ).toBe('staff');
+
+    expect(
+      workspacesFor(nurse)
+        .find((w) => w.id === 'staff')
+        ?.links.map((l) => l.key) ?? [],
+    ).not.toContain('settings-scheduling');
   });
 
   it('keeps module setup in each module’s Settings menu, not in global Settings or the module pages', () => {

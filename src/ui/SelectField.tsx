@@ -1,5 +1,6 @@
 import { forwardRef, useId, type SelectHTMLAttributes } from 'react';
 import { FieldLabel, type FieldExplanation } from './FieldHelp';
+import { Icon } from './Icon';
 
 type Option = { value: string; label: string };
 
@@ -42,7 +43,7 @@ export const SelectField = forwardRef<HTMLSelectElement, Props>(function SelectF
             [describedBy, help ? helpId : '', error ? errorId : ''].filter(Boolean).join(' ') ||
             undefined
           }
-          className={`form-control appearance-none px-4 py-3 pr-10 ${className}`}
+          className={`form-control appearance-none px-3 py-2.5 pr-10 lg:py-2 ${className}`}
           {...props}
         >
           {options.map((o) => (
@@ -53,9 +54,9 @@ export const SelectField = forwardRef<HTMLSelectElement, Props>(function SelectF
         </select>
         <span
           aria-hidden
-          className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-ink-muted"
+          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted"
         >
-          ▾
+          <Icon name="chevron-down" className="h-4 w-4" />
         </span>
       </div>
       {error ? (

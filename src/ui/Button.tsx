@@ -2,22 +2,31 @@ import type { ButtonHTMLAttributes } from 'react';
 import { Loader2 } from 'lucide-react';
 
 type Variant =
-  | 'primary' // filled green — the one primary action
-  | 'secondary' // light green fill
-  | 'outlined' // white, green text, hairline border
-  | 'ghost' // green text only
-  | 'danger' // red text only (e.g. "Remove staff")
+  | 'primary' // filled teal — the one primary action of a decision
+  | 'secondary' // light teal fill
+  | 'outlined' // white, neutral border, dark text — the other choices
+  | 'ghost' // dark text only — low-emphasis actions
+  | 'danger' // soft red fill (e.g. "Remove staff")
   | 'danger-outline'; // red border (e.g. "End shift now")
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-brand text-white hover:bg-brand-hover active:bg-brand-dark',
   secondary: 'bg-brand-tint text-brand hover:bg-brand-wash active:bg-surface-high',
   outlined:
-    'border border-outline bg-surface-raised text-brand hover:bg-brand-wash active:bg-brand-tint',
-  ghost: 'text-brand hover:bg-brand-wash active:bg-brand-tint',
-  danger: 'text-danger hover:bg-danger-bg active:bg-danger-bg',
+    'border border-outline-hair bg-surface-raised text-ink hover:bg-surface-muted active:bg-surface-container',
+  ghost: 'text-ink hover:bg-surface-container active:bg-surface-high',
+  danger: 'bg-danger-bg text-danger-strong hover:brightness-95 active:brightness-90',
   'danger-outline': 'border border-danger text-danger hover:bg-danger-bg active:bg-danger-bg',
 };
+
+/**
+ * Disabled is written as its own grey look, not a faded variant, so it never
+ * reads as active. A text-only button stays text-only, as the foundations show.
+ */
+const DISABLED_FILL = 'cursor-not-allowed bg-surface-container text-ink-muted';
+const DISABLED_TEXT = 'cursor-not-allowed text-ink-muted';
+
+const disabledLook = (variant: Variant) => (variant === 'ghost' ? DISABLED_TEXT : DISABLED_FILL);
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
@@ -32,9 +41,9 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 /**
- * The design's button set. 52px min height comes from the global control rule
- * (index.css); radius, weight and size come from the Foundations spec:
- * radius 12px, weight 700, size 16px.
+ * The design's button set. Height comes from the global control rule
+ * (index.css); radius and type from `.ui-button`. A loading button keeps its
+ * variant's look so the person can see which action is running.
  */
 export const Button = ({
   variant = 'primary',
@@ -46,14 +55,16 @@ export const Button = ({
   disabled,
   ...props
 }: Props) => {
+  const look = disabled && !loading ? disabledLook(variant) : VARIANTS[variant];
+
   return (
     <button
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`ui-button disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`ui-button ${loading ? 'cursor-progress' : ''} ${
         fullWidth ? 'w-full' : ''
-      } ${VARIANTS[variant]} ${className}`}
+      } ${look} ${className}`}
       {...props}
     >
       {loading ? (

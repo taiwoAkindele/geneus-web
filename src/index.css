@@ -59,11 +59,15 @@
   }
 
   .ui-button {
-    @apply inline-flex items-center justify-center gap-2 rounded-field px-5 py-3 text-base font-semibold leading-6;
+    @apply inline-flex items-center justify-center gap-2 rounded-field px-4 py-2.5 text-base font-semibold leading-6 transition-colors duration-100 motion-reduce:transition-none lg:py-2 lg:text-sm lg:leading-5;
   }
 
   .form-control {
-    @apply w-full rounded-field border border-outline bg-surface-raised text-base leading-6 text-ink placeholder:text-ink-muted;
+    @apply w-full rounded-field border border-outline bg-surface-raised text-base leading-6 text-ink placeholder:text-ink-muted lg:text-sm lg:leading-5;
+  }
+
+  .form-control:focus-visible {
+    @apply border-brand;
   }
 
   .form-control:hover:not(:disabled, [aria-invalid='true']) {
@@ -123,15 +127,36 @@
   }
 }
 
-/* Large-touch, high-contrast controls for modest phones in bright sun
-   (PRD §13 / design Foundations). The design specifies a 52px minimum tap
-   target, and a 16px minimum font size so inputs never trigger mobile zoom.
+/* Control sizes from the Figma foundations: 48px touch targets on phones,
+   44px on tablets, 40px with 14px text on desktops. Text stays 16px below
+   desktop so phone and tablet browsers never zoom into a focused input.
    Compact elements (chips, status pills) opt out with `min-h-0`. */
 button,
 [role='button'],
 input,
 select,
 textarea {
-  min-height: 3.25rem; /* 52px */
+  min-height: 3rem; /* 48px */
   font-size: 1rem; /* 16px */
+}
+
+@media (min-width: 768px) {
+  button,
+  [role='button'],
+  input,
+  select,
+  textarea {
+    min-height: 2.75rem; /* 44px */
+  }
+}
+
+@media (min-width: 1024px) {
+  button,
+  [role='button'],
+  input,
+  select,
+  textarea {
+    min-height: 2.5rem; /* 40px */
+    font-size: 0.875rem; /* 14px */
+  }
 }

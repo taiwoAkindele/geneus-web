@@ -86,7 +86,7 @@ export const AppHeader = ({ onProfile, withSidebar = false }: AppHeaderProps) =>
       <button
         type="button"
         onClick={() => navigate('/home')}
-        className={`min-h-12 min-w-12 shrink-0 items-center gap-2 ${withSidebar ? 'hidden sm:flex lg:hidden' : 'flex'}`}
+        className={`min-h-12 min-w-12 shrink-0 items-center gap-2 ${withSidebar ? 'hidden sm:flex md:hidden' : 'flex'}`}
         aria-label="Geneus Health home"
       >
         <span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-brand text-white">
@@ -97,10 +97,11 @@ export const AppHeader = ({ onProfile, withSidebar = false }: AppHeaderProps) =>
       <FacilitySwitcher />
 
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+        {/* With the sidebar, its sync line says this in full; the pill is for phones. */}
         <Link
           to="/sync"
           title="Sync & review"
-          className="inline-flex min-h-12 shrink-0 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+          className={`min-h-12 shrink-0 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand ${withSidebar ? 'inline-flex md:hidden' : 'inline-flex'}`}
         >
           <SyncPill className="max-w-28 leading-tight sm:max-w-none" />
         </Link>
@@ -134,13 +135,11 @@ export const AppHeader = ({ onProfile, withSidebar = false }: AppHeaderProps) =>
             }
             aria-label="Your profile and sign out"
             aria-haspopup="dialog"
-            className="flex min-h-12 min-w-12 shrink-0 items-center justify-center gap-2 rounded-full px-1 text-sm font-semibold text-ink hover:bg-brand-wash"
+            className={`min-h-12 min-w-12 shrink-0 items-center justify-center gap-2 rounded-full px-1 text-sm font-semibold text-ink hover:bg-brand-wash ${withSidebar ? 'flex md:hidden' : 'flex'}`}
           >
             <Avatar tone="mint" size="sm">
               {user.initials}
             </Avatar>
-            <span className="hidden max-w-[150px] truncate xl:block">{user.name}</span>
-            <Icon name="chevron-down" className="hidden h-4 w-4 md:block" />
           </button>
         ) : null}
       </div>

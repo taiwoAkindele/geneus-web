@@ -15,6 +15,10 @@ const DEFAULT_QUERY_VALUES: Record<string, string> = {
   tab: 'bills',
 };
 
+/** Roster & coverage is a Settings page by address but belongs to the Staff module. */
+const ROSTER_TAB_KEY = 'scheduling';
+const ROSTER_PATH = '/settings/scheduling';
+
 export type WorkspaceId =
   'front-desk' | 'clinical' | 'finance' | 'inventory' | 'reports' | 'staff' | 'settings';
 
@@ -146,7 +150,7 @@ export const workspacesFor = (context: WorkspaceContext): Workspace[] => {
               {
                 ...link(
                   'clinical-patients',
-                  'Patients',
+                  'Patient charts',
                   'Find a patient and open their chart.',
                   '/clinical/patients',
                   'patients',
@@ -352,32 +356,38 @@ export const workspacesFor = (context: WorkspaceContext): Workspace[] => {
           ]
         : [],
     },
-    // People, their facility access, roster and coverage: one page with its own sections.
+    // People and when they work: the directory and access, then the roster and coverage.
     {
       id: 'staff',
       label: 'Staff',
       description: 'People, access, roster and coverage',
       icon: 'patients',
-      links: keys.has('staff')
-        ? [
-            link(
-              'staff',
-              'Staff',
-              'People, facility access, roster and coverage.',
-              '/admin/staff',
-              'patients',
-            ),
-          ]
-        : [],
+      links: [
+        ...(keys.has('staff')
+          ? [
+              link(
+                'staff',
+                'People & access',
+                'People and their facility access.',
+                '/admin/staff',
+                'patients',
+              ),
+            ]
+          : []),
+        // The roster page stays at its Settings address; only its menu place is Staff.
+        ...settingsTabsFor(context)
+          .filter((tab) => tab.key === ROSTER_TAB_KEY && tab.navigation !== false)
+          .map((tab) => link(`settings-${tab.key}`, tab.label, tab.description, tab.to, tab.icon)),
+      ],
     },
-    // Facility-wide settings, one page per area: the same tabs as the Settings page.
+    // Facility-wide settings, one page per area: the Settings page's tabs, less the roster.
     {
       id: 'settings',
       label: 'Settings',
-      description: 'Facility, scheduling, devices, organization and account',
+      description: 'Facility, devices, organization and account',
       icon: 'settings',
       links: settingsTabsFor(context)
-        .filter((tab) => tab.navigation !== false)
+        .filter((tab) => tab.navigation !== false && tab.key !== ROSTER_TAB_KEY)
         .map((tab) => ({
           ...link(
             tab.key === 'devices' ? 'devices' : `settings-${tab.key}`,
@@ -416,6 +426,10 @@ export const workspaceForLocation = (
   }
 
   if (pathname === '/admin/staff' || pathname.startsWith('/admin/staff/')) {
+    return find('staff');
+  }
+
+  if (pathname === ROSTER_PATH || pathname.startsWith(`${ROSTER_PATH}/`)) {
     return find('staff');
   }
 

@@ -72,9 +72,17 @@ export default {
       },
       fontSize: {
         sm: ['0.875rem', { lineHeight: '1.375rem' }],
+        // Type roles from the Figma foundations; weight travels with the size.
+        'page-title': [
+          '1.75rem',
+          { lineHeight: '2.25rem', letterSpacing: '-0.01em', fontWeight: '600' },
+        ],
+        'section-title': ['1.25rem', { lineHeight: '1.75rem', fontWeight: '600' }],
+        'card-title': ['1rem', { lineHeight: '1.5rem', fontWeight: '600' }],
+        figure: ['1.75rem', { lineHeight: '2.25rem', fontWeight: '600' }],
       },
       borderRadius: {
-        field: '12px', // inputs, buttons
+        field: '8px', // inputs, buttons
         card: '12px', // cards, panels
         sheet: '12px', // bottom sheets
         phone: '42px', // device frame (design canvas)

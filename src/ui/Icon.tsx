@@ -14,6 +14,9 @@ import {
   ChevronRight,
   Clock,
   Home,
+  Ban,
+  Inbox,
+  Info,
   Lock,
   type LucideIcon,
   Minus,
@@ -31,8 +34,12 @@ import {
   TrendingUp,
   TriangleAlert,
   Users,
+  WifiOff,
   X,
 } from 'lucide-react';
+
+/** The foundations draw every icon in one 1.5px outline. */
+const ICON_STROKE_WIDTH = 1.5;
 
 /**
  * Central icon set. Screens reference stable semantic names (`<Icon name="home" />`)
@@ -76,7 +83,11 @@ export type IconName =
   | 'trend-down'
   | 'trend-flat'
   | 'more'
-  | 'chevron-down';
+  | 'chevron-down'
+  | 'empty'
+  | 'info'
+  | 'offline'
+  | 'refused';
 
 const ICONS: Record<IconName, LucideIcon> = {
   'arrow-right': ArrowRight,
@@ -111,6 +122,10 @@ const ICONS: Record<IconName, LucideIcon> = {
   'trend-flat': Minus,
   more: MoreVertical,
   'chevron-down': ChevronDown,
+  empty: Inbox,
+  info: Info,
+  offline: WifiOff,
+  refused: Ban,
 };
 
 type Props = {
@@ -126,6 +141,7 @@ export const Icon = ({ name, className = 'h-5 w-5', title }: Props) => {
   return (
     <Glyph
       className={`flex-none ${className}`}
+      strokeWidth={ICON_STROKE_WIDTH}
       aria-hidden={title ? undefined : true}
       aria-label={title}
       role={title ? 'img' : undefined}
