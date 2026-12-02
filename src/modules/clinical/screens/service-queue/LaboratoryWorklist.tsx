@@ -8,7 +8,7 @@ import { laboratoryDraftEncounters } from '@/data/repos/drafts';
 import { pendingWorkforceIds } from '@/data/repos/workforce';
 import { listOpenRejections } from '@/data/repos/syncRejections';
 import { useAuthorizationContext } from '@/session';
-import { Button, SelectField, Tag, TextField } from '@/ui';
+import { Button, Icon, SelectField, StateMessage, Tag, TextField } from '@/ui';
 import { usePatients } from '@/modules/front-desk/search';
 import { useRequestQueues, visitDate, type ServiceRequest } from '@/modules/clinical/encounter';
 import { labRequestPath } from './LabRequestScreen';
@@ -89,8 +89,6 @@ export const LaboratoryWorklist = () => {
   const reloadDelivery = delivery.reload;
   useEffect(() => reloadDelivery(), [reloadDelivery, sync.pending, sync.lastSyncedAt]);
   const [now, setNow] = useState(Date.now);
-  const [selected, setSelected] = useState<string>();
-  const [mobileDetail, setMobileDetail] = useState(false);
   const tab = params.get('tab');
   const results = tab === 'completed';
   const billing = tab === 'pricing';
@@ -130,7 +128,6 @@ export const LaboratoryWorklist = () => {
       next.delete('page');
     }
     setParams(next, { replace: true });
-    setMobileDetail(false);
   };
 
   let source = open;
@@ -156,13 +153,17 @@ export const LaboratoryWorklist = () => {
     );
   });
   const rows = visible.slice(page * pageSize, (page + 1) * pageSize);
-  const detail = rows.find((request) => request.id === selected) ?? rows[0];
-  let requestAction = 'Open request';
-  if (results || detail?.superseded) {
-    requestAction = 'View report';
-  } else if (detail && hasDraft(detail)) {
-    requestAction = 'Resume result draft';
-  }
+  const actionFor = (request: ServiceRequest) => {
+    if (results || request.superseded) {
+      return 'View report';
+    }
+
+    if (hasDraft(request)) {
+      return 'Resume result draft';
+    }
+
+    return 'Open request';
+  };
 
   const openRequest = (request: ServiceRequest) => {
     const route = request.superseded
@@ -191,48 +192,48 @@ export const LaboratoryWorklist = () => {
     );
   };
 
+  const requesterName = (request: ServiceRequest) =>
+    request.requestedBy ? display.data?.staff.get(request.requestedBy) : undefined;
+
+  const tabClass =
+    'inline-flex min-h-[44px] items-center border-b-2 border-transparent px-1 text-ink-soft hover:text-ink aria-[current=page]:border-brand aria-[current=page]:font-semibold aria-[current=page]:text-ink';
+
   return (
-    <div className="workspace-page space-y-5">
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 py-5 md:px-7 md:py-7">
       <header>
-        <h1 className="text-[28px] font-extrabold">Laboratory</h1>
+        <h1 className="text-page-title">Laboratory</h1>
         <nav
           aria-label="Laboratory navigation"
-          className="mt-2 flex flex-wrap gap-x-3 border-b border-outline-soft text-sm font-bold text-brand"
+          className="mt-3 flex flex-wrap gap-x-6 border-b border-outline-soft text-sm"
         >
           <Link
             to="/laboratory"
             aria-current={!results && !billing ? 'page' : undefined}
-            className="inline-flex min-h-[44px] items-center px-2 aria-[current=page]:border-b-2 aria-[current=page]:border-brand"
+            className={tabClass}
           >
             Worklist
           </Link>
           <Link
             to="/laboratory?tab=completed"
             aria-current={results ? 'page' : undefined}
-            className="inline-flex min-h-[44px] items-center px-2 aria-[current=page]:border-b-2 aria-[current=page]:border-brand"
+            className={tabClass}
           >
             Results
           </Link>
           {settings.pages.some(({ key }) => key === 'tests') ? (
-            <Link
-              className="inline-flex min-h-[44px] items-center px-2"
-              to="/laboratory/settings/tests"
-            >
+            <Link className={tabClass} to="/laboratory/settings/tests">
               Test catalogue
             </Link>
           ) : null}
           {context.permissions.includes('result_template:manage') ? (
-            <Link
-              className="inline-flex min-h-[44px] items-center px-2"
-              to="/laboratory/settings/templates"
-            >
+            <Link className={tabClass} to="/laboratory/settings/templates">
               Result templates
             </Link>
           ) : null}
         </nav>
       </header>
       {!results && !billing ? (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 md:gap-4">
           {[
             { key: '', label: 'Open requests', count: open.length },
             {
@@ -247,178 +248,129 @@ export const LaboratoryWorklist = () => {
               type="button"
               aria-pressed={filter === key}
               onClick={() => update('filter', key)}
-              className="rounded-card border border-outline-soft bg-surface-raised p-2 text-left text-sm font-semibold hover:border-outline aria-pressed:border-brand aria-pressed:bg-brand-wash sm:p-4"
+              className="rounded-card border border-outline-soft bg-surface-raised p-3 text-left hover:border-outline-hair aria-pressed:border-brand aria-pressed:bg-brand-wash md:p-5"
             >
-              <strong className="block text-2xl font-extrabold">{count}</strong>
-              {label}
+              <span className="block text-sm text-ink-soft">{label}</span>
+              <strong className="mt-1 block text-figure">{count}</strong>
             </button>
           ))}
         </div>
       ) : null}
-      <div className="workspace-grid items-start">
-        <section
-          className={`col-span-full min-w-0 rounded-card border border-outline-soft bg-surface-raised ${detail ? 'xl:col-span-8' : ''} ${mobileDetail && detail ? 'hidden xl:block' : ''}`}
-          aria-label={results ? 'Published results' : 'Laboratory requests'}
-        >
-          <div className="space-y-3 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-extrabold">{listHeading}</h2>
-              <span className="text-xs text-ink-soft">
-                {visible.length} shown{!results && !billing ? ' · Urgent first' : ''}
-              </span>
-            </div>
-            <div className="grid items-end gap-2 md:grid-cols-[1fr_200px]">
-              <TextField
-                label="Search"
-                type="search"
-                placeholder="Patient name, ID or test"
-                value={query}
-                onChange={(event) => update('q', event.target.value)}
-              />
-              <SelectField
-                label="Lab section"
-                value={section}
-                options={[
-                  { value: '', label: 'All sections' },
-                  ...sections.map((name) => ({ value: name, label: name })),
-                ]}
-                onChange={(event) => update('section', event.target.value)}
-              />
-            </div>
-          </div>
-          {requests.loading || patients.loading ? (
-            <p className="p-4" role="status">
-              Reading requests…
-            </p>
-          ) : null}
-          {requests.error || patients.error ? (
-            <p className="p-4 text-danger-strong" role="alert">
-              Requests could not be read.{' '}
-              <Button
-                variant="ghost"
-                fullWidth={false}
-                onClick={() => {
-                  requests.reload();
-                  patients.reload();
-                }}
-              >
-                Try again
-              </Button>
-            </p>
-          ) : null}
-          {!requests.loading && !requests.error && !rows.length ? (
-            <p className="p-4 text-ink-soft">No requests match this view.</p>
-          ) : null}
-          <ul className="divide-y divide-outline-soft border-t border-outline-soft">
-            {rows.map((request) => (
-              <li key={request.id} className={request.id === detail?.id ? 'bg-brand-wash' : ''}>
-                <button
-                  type="button"
-                  aria-current={request.id === detail?.id ? 'true' : undefined}
-                  className="grid w-full gap-2 p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand md:grid-cols-[1fr_1fr_135px]"
+      <section
+        className="min-w-0 overflow-hidden rounded-card border border-outline-soft bg-surface-raised"
+        aria-label={results ? 'Published results' : 'Laboratory requests'}
+      >
+        <div className="grid items-end gap-2 p-4 md:grid-cols-[1fr_220px]">
+          <TextField
+            label={`Search ${listHeading.toLowerCase()}`}
+            type="search"
+            placeholder="Patient name, ID or test"
+            value={query}
+            onChange={(event) => update('q', event.target.value)}
+          />
+          <SelectField
+            label="Lab section"
+            value={section}
+            options={[
+              { value: '', label: 'All sections' },
+              ...sections.map((name) => ({ value: name, label: name })),
+            ]}
+            onChange={(event) => update('section', event.target.value)}
+          />
+        </div>
+        {requests.loading || patients.loading ? (
+          <p className="px-4 pb-4 text-sm text-ink-soft" role="status">
+            Reading requests…
+          </p>
+        ) : null}
+        {requests.error || patients.error ? (
+          <div className="px-4 pb-4">
+            <StateMessage
+              kind="error"
+              title="Requests could not be read"
+              action={
+                <Button
+                  variant="outlined"
+                  fullWidth={false}
                   onClick={() => {
-                    setSelected(request.id);
-                    setMobileDetail(true);
+                    requests.reload();
+                    patients.reload();
                   }}
                 >
+                  Try again
+                </Button>
+              }
+            />
+          </div>
+        ) : null}
+        {!requests.loading && !requests.error && !rows.length ? (
+          <div className="px-4 pb-4">
+            <StateMessage
+              kind={query || section || filter ? 'no-results' : 'empty'}
+              title={query || section || filter ? 'No requests match' : 'No requests waiting'}
+            />
+          </div>
+        ) : null}
+        <ul className="divide-y divide-outline-soft border-t border-outline-soft">
+          {rows.map((request) => {
+            const requester = requesterName(request);
+
+            return (
+              <li key={request.id}>
+                <button
+                  type="button"
+                  className="grid w-full items-center gap-2 px-4 py-3.5 text-left hover:bg-surface focus-visible:outline-offset-[-2px] md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_auto_1rem] md:gap-4"
+                  onClick={() => openRequest(request)}
+                >
                   <span className="min-w-0">
-                    <span className="block font-extrabold text-brand">
+                    <span className="block font-semibold text-ink">
                       {people.get(request.patientId)?.fullName ?? 'Patient not on this device'}
                     </span>
-                    <span className="break-all text-xs text-ink-soft">{request.patientId}</span>
+                    <span className="break-all font-mono text-xs text-ink-soft">
+                      {request.patientId}
+                    </span>
                   </span>
                   <span className="min-w-0 text-sm">
-                    <span className="block break-words font-semibold">
-                      {request.items.join(', ')}
-                    </span>
+                    <span className="block break-words">{request.items.join(', ')}</span>
                     <span className="text-xs text-ink-soft">
                       {visitDate(request.completedOn ?? request.requestedOn)}
                       {!results && !billing ? ` · ${waitLabel(request.requestedOn, now)}` : ''}
+                      {requester ? ` · ${requester}` : ''}
                     </span>
                   </span>
-                  <span className="flex flex-wrap items-start gap-1">
+                  <span className="flex flex-wrap items-center gap-1">
+                    {request.urgent && !results ? <Tag tone="amber">! Urgent</Tag> : null}
                     {results ? deliveryLabel(request) : progress(request, hasDraft(request))}
-                    {request.urgent && !results ? <Tag tone="amber">Urgent</Tag> : null}
+                    {request.billingPending ? <Tag>Billing review</Tag> : null}
                   </span>
+                  <Icon name="chevron" className="hidden h-4 w-4 text-ink-muted md:block" />
+                  <span className="sr-only">{actionFor(request)}</span>
                 </button>
               </li>
-            ))}
-          </ul>
-          {visible.length > pageSize ? (
-            <div className="flex justify-between p-3">
-              <Button
-                variant="outlined"
-                fullWidth={false}
-                disabled={page === 0}
-                onClick={() => update('page', String(page - 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outlined"
-                fullWidth={false}
-                disabled={(page + 1) * pageSize >= visible.length}
-                onClick={() => update('page', String(page + 1))}
-              >
-                Next
-              </Button>
-            </div>
-          ) : null}
-        </section>
-        {detail ? (
-          <aside
-            aria-label="Selected request"
-            className={`${mobileDetail ? 'block' : 'hidden xl:block'} col-span-full min-w-0 space-y-3 rounded-card border border-outline-soft bg-surface-raised p-4 xl:col-span-4`}
-          >
+            );
+          })}
+        </ul>
+        {visible.length > pageSize ? (
+          <div className="flex justify-between border-t border-outline-soft p-3">
             <Button
-              className="xl:hidden"
-              variant="ghost"
+              variant="outlined"
               fullWidth={false}
-              onClick={() => setMobileDetail(false)}
+              disabled={page === 0}
+              onClick={() => update('page', String(page - 1))}
             >
-              Back to requests
+              Previous
             </Button>
-            <div>
-              <h2 className="text-lg font-extrabold">
-                {people.get(detail.patientId)?.fullName ?? 'Request details'}
-              </h2>
-              <p className="break-all text-xs text-ink-soft">{detail.patientId}</p>
-            </div>
-            <ul className="space-y-2">
-              {detail.items.map((name, index) => (
-                <li className="text-sm" key={`${name}-${index}`}>
-                  <p className="font-bold">{name}</p>
-                  {detail.investigations?.[index]?.specimen ? (
-                    <p className="text-ink-soft">{detail.investigations[index].specimen}</p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-            <dl className="grid gap-2 border-y border-outline-soft py-3 text-sm">
-              <div>
-                <dt className="text-ink-soft">Requested</dt>
-                <dd>{visitDate(detail.requestedOn)}</dd>
-              </div>
-              {detail.requestedBy && display.data?.staff.has(detail.requestedBy) ? (
-                <div>
-                  <dt className="text-ink-soft">Requested by</dt>
-                  <dd>{display.data.staff.get(detail.requestedBy)}</dd>
-                </div>
-              ) : null}
-            </dl>
-            <div className="flex flex-wrap gap-2">
-              {results ? deliveryLabel(detail) : progress(detail, hasDraft(detail))}
-              {detail.urgent && !results ? <Tag tone="amber">Urgent</Tag> : null}
-            </div>
-            {detail.billingPending ? (
-              <p className="rounded-field bg-amber-bg p-3 text-sm text-amber-text">
-                Billing review pending. Clinical work can continue.
-              </p>
-            ) : null}
-            <Button onClick={() => openRequest(detail)}>{requestAction}</Button>
-          </aside>
+            <Button
+              variant="outlined"
+              fullWidth={false}
+              disabled={(page + 1) * pageSize >= visible.length}
+              onClick={() => update('page', String(page + 1))}
+            >
+              Next
+            </Button>
+          </div>
         ) : null}
-      </div>
+      </section>
     </div>
   );
 };

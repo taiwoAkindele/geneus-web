@@ -152,22 +152,58 @@ export const QuantityDispense = () => {
   const who = (id: string) =>
     data.staff.find((s) => s.staffId === id)?.fullName ?? 'Recorded staff member';
 
+  /** Prescribed, supplied and still due as three figures, so the pharmacist reads them at a glance. */
+  const renderAmounts = (line: (typeof lines)[number], state: ReturnType<typeof supplyState>) => {
+    if (state.legacy) {
+      return <p className="text-sm text-ink-soft">Earlier supply recorded without a quantity.</p>;
+    }
+
+    const unit =
+      line.unitOfMeasure ?? state.events.map(dispensingDetails).find((d) => d?.unit)?.unit ?? '';
+
+    const stillDue =
+      line.quantity === undefined ? undefined : Math.max(0, line.quantity - state.supplied);
+
+    const noFurtherSupply =
+      line.quantity !== undefined && state.complete && state.supplied < line.quantity;
+
+    const figures: { label: string; value: string }[] = [
+      ...(line.quantity === undefined
+        ? []
+        : [{ label: 'Prescribed', value: String(line.quantity) }]),
+      { label: 'Supplied', value: String(state.supplied) },
+      ...(stillDue === undefined
+        ? []
+        : [{ label: 'Still due', value: noFurtherSupply ? 'None planned' : String(stillDue) }]),
+    ];
+
+    return (
+      <dl className="grid grid-cols-3 gap-2">
+        {figures.map(({ label, value }) => (
+          <div key={label} className="rounded-field bg-surface-container px-3 py-2.5">
+            <dt className="text-[13px] text-ink-soft">{label}</dt>
+            <dd className="mt-1 text-xl font-semibold">
+              {value}
+              {/^\d/.test(value) && unit ? (
+                <span className="ml-1 text-sm font-normal text-ink-soft">{unit}</span>
+              ) : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  };
+
   return (
-    <div className="min-h-screen space-y-5 bg-white px-4 py-5 md:px-8">
-      <RequestHeader
-        patient={data.patient!}
-        back={{ to: '/pharmacy', label: 'Back to Pharmacy' }}
-      />
-      <div>
-        <h2 className="text-xl font-extrabold">Supply medicines</h2>
-        <p className="mt-1 text-sm text-ink-soft">
-          Record what was actually handed over. You can supply part now and the rest later.
-        </p>
-      </div>
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 py-5 md:px-7 md:py-7">
+      <RequestHeader patient={data.patient!} back={{ to: '/pharmacy', label: 'Pharmacy' }} />
+      <h2 className="text-section-title">Supply medicines</h2>
       {revised ? (
-        <p role="status" className="rounded-field bg-amber-bg p-3 text-amber-text">
-          This discharge prescription was revised. Open the current prescription from Pharmacy for
-          new supplies. Earlier returns and price follow-up stay here.
+        <p
+          role="status"
+          className="rounded-card bg-amber-bg px-4 py-3 text-sm font-semibold text-amber-text"
+        >
+          This prescription was revised. Supply from the current one in Pharmacy.
         </p>
       ) : null}
       {!lines.length ? (
@@ -201,13 +237,11 @@ export const QuantityDispense = () => {
           const renderActions = () => {
             if (refused) {
               return (
-                <p role="alert" className="text-sm">
-                  A supply for this medicine was refused during sync. Check what was actually handed
-                  over in{' '}
-                  <Link to="/sync" className="font-bold underline">
-                    Sync &amp; review
-                  </Link>{' '}
-                  before recording another supply or return.
+                <p role="alert" className="text-sm font-semibold text-amber-text">
+                  A supply was not accepted by the server.{' '}
+                  <Link to="/sync" className="underline">
+                    Check it first
+                  </Link>
                 </p>
               );
             }
@@ -224,7 +258,7 @@ export const QuantityDispense = () => {
                     </Button>
                   ) : null}
                   <Button
-                    variant="outlined"
+                    variant="ghost"
                     fullWidth={false}
                     onClick={() => setAction({ source: source!, line, kind: 'note' })}
                   >
@@ -252,11 +286,11 @@ export const QuantityDispense = () => {
           return (
             <section
               key={line.lineId}
-              className="min-w-0 space-y-3 rounded-card border border-outline p-4"
+              className="min-w-0 space-y-3 rounded-card border border-outline-soft bg-surface-raised p-4 md:p-5"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-lg font-bold">{line.drug}</h3>
+                  <h3 className="text-card-title">{line.drug}</h3>
                   <p className="text-sm">
                     {[line.dose, line.frequency, line.duration, line.route]
                       .filter(Boolean)
@@ -265,14 +299,7 @@ export const QuantityDispense = () => {
                 </div>
                 <Tag tone={lineTone(state)}>{renderLineStatus()}</Tag>
               </div>
-              <p className="text-sm">
-                {state.legacy
-                  ? 'Earlier dispensing is recorded; its quantity was not tracked.'
-                  : `Supplied so far: ${state.supplied} ${line.unitOfMeasure ?? state.events.map(dispensingDetails).find((d) => d?.unit)?.unit ?? ''}`}
-                {line.quantity !== undefined
-                  ? ` · Prescribed: ${line.quantity} ${line.unitOfMeasure ?? ''} · ${state.complete && state.supplied < line.quantity ? 'No further supply planned' : `Still needed: ${Math.max(0, line.quantity - state.supplied)}`}`
-                  : ''}
-              </p>
+              {renderAmounts(line, state)}
               {renderActions()}
               {state.events.length ? (
                 <details>
@@ -404,14 +431,6 @@ export const QuantityDispense = () => {
           );
         })
       )}
-      <p className="text-xs text-ink-soft">
-        Stock balances are recorded counts, not a live physical count. Supplies save on this device
-        first; refused updates remain in{' '}
-        <Link to="/sync" className="underline">
-          Sync &amp; review
-        </Link>
-        . Giving a medicine to a patient on the ward is recorded separately.
-      </p>
       {action ? (
         <SupplySheet
           key={`${action.line.lineId}:${action.kind}:${action.original?.id ?? ''}`}

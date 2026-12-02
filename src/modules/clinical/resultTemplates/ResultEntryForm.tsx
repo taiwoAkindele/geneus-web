@@ -24,7 +24,11 @@ const FLAGS: { value: '' | ResultFlag; label: string }[] = [
 ];
 
 const control =
-  'min-h-[48px] w-full min-w-0 rounded-field border border-outline bg-white px-3 text-base';
+  'w-full min-w-0 rounded-field border border-outline bg-surface-raised px-3 text-base lg:text-sm';
+
+/** One measurement per row from tablets up: test, result, range, flag. Phones stack them. */
+const MEASUREMENT_ROW =
+  'grid items-center gap-2 md:grid-cols-[minmax(0,1.2fr)_minmax(0,10rem)_minmax(0,1fr)_minmax(0,10rem)] md:gap-4';
 
 const blank: LabItemDraft = { values: {}, comment: '' };
 
@@ -32,16 +36,19 @@ const FlagSelect = ({
   label,
   value,
   onChange,
+  showLabel = true,
 }: {
   label: string;
   value?: string;
   onChange: (flag: '' | ResultFlag) => void;
+  /** In a measurement row the column heading names it; the label stays for screen readers. */
+  showLabel?: boolean;
 }) => (
   <label className="block min-w-0 text-xs font-bold text-ink-soft">
-    Flag (optional)
+    <span className={showLabel ? '' : 'sr-only'}>Flag (optional)</span>
     <select
       aria-label={`Flag for ${label}`}
-      className={`${control} mt-1`}
+      className={`${control} ${showLabel ? 'mt-1' : ''}`}
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value as '' | ResultFlag)}
     >
@@ -292,10 +299,22 @@ export const ResultEntryForm = ({
     onChange({ ...draft, values: { ...draft.values, [key]: { ...draft.values[key], ...patch } } });
 
   return (
-    <section aria-label={test} className="space-y-4 rounded-card border border-outline-soft p-4">
+    <section
+      aria-label={test}
+      className="space-y-3 rounded-card border border-outline-soft bg-surface-raised p-4 md:p-5"
+    >
       <div>
-        <h3 className="text-lg font-extrabold">{test}</h3>
-        <p className="text-xs text-ink-soft">Template: {template.name}</p>
+        <h3 className="text-card-title">{test}</h3>
+        <p className="text-xs text-ink-soft">Ranges for {factsLabel(facts)}</p>
+      </div>
+      <div
+        aria-hidden="true"
+        className={`hidden border-t border-outline-soft pt-3 text-[13px] text-ink-soft md:grid ${MEASUREMENT_ROW}`}
+      >
+        <span>Test</span>
+        <span>Result</span>
+        <span>Range</span>
+        <span>Flag</span>
       </div>
       {template.parts.map((part) => {
         const value = draft.values[part.key] ?? {};
@@ -341,47 +360,55 @@ export const ResultEntryForm = ({
 
         const range = part.kind === 'number' ? rangeFor(part, facts) : undefined;
 
+        const unit = part.kind === 'number' ? part.unit : undefined;
+
+        const renderRange = () => {
+          if (part.kind !== 'number') {
+            return <span className="hidden md:block" />;
+          }
+
+          return (
+            <span className="text-sm text-ink-soft">
+              <span className="md:sr-only">Range: </span>
+              {range ? `${formatRange(range)}${unit ? ` ${unit}` : ''}` : 'No range set'}
+            </span>
+          );
+        };
+
         return (
-          <div key={part.key} className="space-y-2 border-t border-outline-soft pt-3">
+          <div key={part.key} className={`border-t border-outline-soft pt-3 ${MEASUREMENT_ROW}`}>
             {heading}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block min-w-0 text-xs font-bold text-ink-soft">
-                Result{part.kind === 'number' && part.unit ? ` (${part.unit})` : ''}
-                {part.kind === 'choice' ? (
-                  <select
-                    aria-label={part.label}
-                    className={`${control} mt-1`}
-                    value={value.value ?? ''}
-                    onChange={(e) => set({ value: e.target.value })}
-                  >
-                    <option value="">Choose an answer</option>
-                    {part.answers.map((answer) => (
-                      <option key={answer}>{answer}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    aria-label={part.label}
-                    inputMode={part.kind === 'number' ? 'decimal' : undefined}
-                    className={`${control} mt-1`}
-                    value={value.value ?? ''}
-                    onChange={(e) => set({ value: e.target.value })}
-                  />
-                )}
-              </label>
-              <FlagSelect
-                label={part.label}
-                value={value.flag}
-                onChange={(flag) => set({ flag })}
-              />
+            <div className="flex min-w-0 items-center gap-2">
+              {part.kind === 'choice' ? (
+                <select
+                  aria-label={part.label}
+                  className={control}
+                  value={value.value ?? ''}
+                  onChange={(e) => set({ value: e.target.value })}
+                >
+                  <option value="">Choose an answer</option>
+                  {part.answers.map((answer) => (
+                    <option key={answer}>{answer}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  aria-label={unit ? `${part.label} (${unit})` : part.label}
+                  inputMode={part.kind === 'number' ? 'decimal' : undefined}
+                  className={control}
+                  value={value.value ?? ''}
+                  onChange={(e) => set({ value: e.target.value })}
+                />
+              )}
+              {unit ? <span className="flex-none text-sm text-ink-soft">{unit}</span> : null}
             </div>
-            {part.kind === 'number' ? (
-              <p className="text-xs text-ink-soft">
-                {range
-                  ? `Normal range (${factsLabel(facts)}): ${formatRange(range)}${part.unit ? ` ${part.unit}` : ''}`
-                  : 'No range set for this patient'}
-              </p>
-            ) : null}
+            {renderRange()}
+            <FlagSelect
+              label={part.label}
+              value={value.flag}
+              onChange={(flag) => set({ flag })}
+              showLabel={false}
+            />
           </div>
         );
       })}

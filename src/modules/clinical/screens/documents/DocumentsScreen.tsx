@@ -6,7 +6,7 @@ import {
   type LibraryDocument,
   type VisitDocument,
 } from '@shared';
-import { ActionMenu, Button, SectionTabs, SelectField, Tag, TextField } from '@/ui';
+import { ActionMenu, Button, SectionTabs, SelectField, StateMessage, Tag, TextField } from '@/ui';
 import { useAuthorizationContext } from '@/session';
 import {
   useClinicalDocuments,
@@ -121,14 +121,9 @@ export const DocumentsScreen = () => {
     setPreview({ file: record.file, title: record.title, download });
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 md:px-8">
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 py-5 md:px-7 md:py-7">
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-extrabold">Documents</h1>
-          <p className="mt-1 text-ink-soft">
-            Manage hospital files and review documents linked to patient visits.
-          </p>
-        </div>
+        <h1 className="text-page-title">Documents</h1>
         {tab === 'library' && context.permissions.includes('encounter:record') ? (
           <Button
             fullWidth={false}
@@ -152,8 +147,8 @@ export const DocumentsScreen = () => {
         ]}
       />
       {!supported ? (
-        <p role="status" className="rounded-field bg-amber-bg p-4 text-sm text-amber-text">
-          Connect once to confirm document support before uploading new files.{' '}
+        <p role="status" className="rounded-card bg-amber-bg px-4 py-3 text-sm text-amber-text">
+          Connect once before uploading files.{' '}
           <Button variant="ghost" fullWidth={false} onClick={query.reload}>
             Check again
           </Button>
@@ -163,10 +158,13 @@ export const DocumentsScreen = () => {
         (record) =>
           ['library_document', 'visit_document'].includes(record.entityType) && !record.resolvedOn,
       ) ? (
-        <p role="alert" className="rounded-field bg-amber-bg p-4 text-sm text-amber-text">
-          Some document changes need sync review.{' '}
-          <Link to="/sync" className="font-bold underline">
-            Review retained changes
+        <p
+          role="alert"
+          className="rounded-card bg-amber-bg px-4 py-3 text-sm font-semibold text-amber-text"
+        >
+          Some document changes were not accepted by the server.{' '}
+          <Link to="/sync" className="underline">
+            Review them
           </Link>
         </p>
       ) : null}
@@ -295,9 +293,10 @@ export const DocumentsScreen = () => {
         />
       ) : null}
       {tab === 'library' && library.length === 0 ? (
-        <p className="rounded-field border border-dashed border-outline p-6">
-          No library documents match this view.
-        </p>
+        <StateMessage
+          kind={search ? 'no-results' : 'empty'}
+          title={search ? 'No documents match' : 'No documents yet'}
+        />
       ) : null}
       {tab !== 'library' && visits.length > 0 ? (
         <WardTable
@@ -358,14 +357,7 @@ export const DocumentsScreen = () => {
         />
       ) : null}
       {tab !== 'library' && visits.length === 0 ? (
-        <p className="rounded-field border border-dashed border-outline p-6">
-          No visit documents match these filters.
-        </p>
-      ) : null}
-      {tab === 'visits' ? (
-        <p className="text-sm text-ink-soft">
-          Add documents and signed copies from the patient chart for an active inpatient visit.
-        </p>
+        <StateMessage kind="no-results" title="No visit documents match" />
       ) : null}
       {task ? (
         <LibraryDocumentSheet

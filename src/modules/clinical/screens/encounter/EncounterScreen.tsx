@@ -10,10 +10,11 @@ import {
   conflictingCorrections,
   effectiveEncounterEntries,
   outstandingResults,
+  patientSexLabel,
   VISIT_TYPE_NAMES,
   type EncounterEntry,
 } from '@shared';
-import { useLiveQuery, useSyncStatus, AuthorizationError } from '@/data';
+import { useLiveQuery, AuthorizationError } from '@/data';
 import {
   CARE_SERVICE_WATCH,
   careServiceName,
@@ -21,7 +22,17 @@ import {
   type CareVisitChoice,
 } from '@/data/repos/careServices';
 import { CareServiceVisitFields } from '@/modules/front-desk/careServices';
-import { ActionMenu, Banner, Button, TextAreaField, TextField, useToast } from '@/ui';
+import {
+  ActionBar,
+  ActionMenu,
+  Button,
+  Icon,
+  PatientBanner,
+  SaveStatus,
+  TextAreaField,
+  TextField,
+  useToast,
+} from '@/ui';
 import { VisitProgrammeDetails } from '@/modules/reports/registers';
 import { useAuthorizationContext, useSession } from '@/session';
 import {
@@ -39,7 +50,7 @@ import {
   VisitSoFar,
   ENCOUNTER_FIELD_HELP,
 } from '@/modules/clinical/encounter';
-import { usePatient } from '@/modules/front-desk/search';
+import { currentAge, usePatient } from '@/modules/front-desk/search';
 import { useAppointments } from '@/modules/front-desk/appointments';
 import { AllergyAlert } from '@/modules/clinical/clinical';
 import {
@@ -133,8 +144,6 @@ const EncounterRecord = ({
   const toast = useToast();
   const { user } = useSession();
   const context = useAuthorizationContext();
-  const sync = useSyncStatus();
-  const offline = sync.pendingKnown && !sync.connected && !sync.connecting;
   const canRecord = context.permissions.includes('encounter:record');
   const patient = usePatient(patientId);
   const [selected, setSelected] = useState<StepKey | undefined>(initialTask);
@@ -179,6 +188,7 @@ const EncounterRecord = ({
   const labSetup = useLabSetup(patientId);
   const [labPreview, setLabPreview] = useState<LabSubmission>();
   const heading = useRef<HTMLHeadingElement>(null);
+  const stepsNav = useRef<HTMLElement>(null);
 
   const awaitingPayment =
     !enc.id &&
@@ -215,6 +225,13 @@ const EncounterRecord = ({
     document.title = 'Record visit · Geneus Health';
     heading.current?.focus({ preventScroll: true });
   }, [chosen?.key, ctl.loading]);
+
+  // On a phone the steps scroll sideways: keep the chosen step, and the one after it, in view.
+  useEffect(() => {
+    stepsNav.current
+      ?.querySelector<HTMLElement>('[aria-current="step"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [chosen?.key]);
 
   useEffect(() => {
     // A closed visit opens on its record, unless arriving for work still allowed after closure (a late result, its review, dispensing).
@@ -585,39 +602,71 @@ const EncounterRecord = ({
       </section>
     ) : null;
 
-  const viewSaved = () =>
-    enc.id && navigate(patientChartPath(patientId, 'visits', { visit: enc.id }));
-
-  const renderBackLabel = () => {
+  // Where this visit was opened from; the breadcrumb returns there.
+  const originLabel = () => {
     if (returnTo.startsWith('/laboratory')) {
-      return 'Back to Laboratory';
+      return 'Laboratory';
     }
 
     if (returnTo.startsWith('/pharmacy')) {
-      return 'Back to Pharmacy';
+      return 'Pharmacy';
     }
 
-    if (returnTo.startsWith('/patients/')) {
-      return 'Back to patient record';
-    }
-
-    return 'Back to visits';
+    return 'Visits';
   };
 
-  const renderStepActions = () => {
+  const openedFromChart = returnTo.startsWith('/patients/');
+  const age = currentAge(record);
+
+  const visitLabel = enc.id
+    ? `Opened ${enc.openedDate} · ${careName ? `${careName} · ` : ''}${VISIT_TYPE_NAMES[visitType]} visit`
+    : 'New visit';
+
+  const hasUnreviewedResults =
+    chosen.key === 'result_review' &&
+    ctl.rawEntries.some(
+      (e) =>
+        e.step === 'lab_results' &&
+        !ctl.rawEntries.some(
+          (r) => r.step === 'result_review' && (r.values.resultEntryIds as string[]).includes(e.id),
+        ),
+    );
+
+  const hasUnrecordedResults =
+    chosen.key === 'lab_results' &&
+    enc.data.lab_order.tests.some(
+      (t, index) => !enc.data.lab_results[enc.data.lab_order.items?.[index]?.id ?? t],
+    );
+
+  const isCorrectable = [
+    'vitals',
+    'complaint',
+    'lab_results',
+    'diagnosis',
+    'prescription',
+    'injection_order',
+    'injection',
+  ].includes(chosen.key);
+
+  const isChoosingInvestigations =
+    chosen.key === 'investigation_review' && enc.data.investigation_review.decision === 'ordered';
+
+  /** What the current section shows: its signed record, its form, or why it cannot be recorded. */
+  const renderStepBody = () => {
     if (locked) {
       return (
         <>
           <dl className="space-y-4 text-sm">
             {summarize(enc.data, chosen.key).map((row) => (
               <div key={row.label}>
-                <dt className="font-bold text-ink-soft">{row.label}</dt>
+                <dt className="font-semibold text-ink-soft">{row.label}</dt>
                 <dd className="mt-1 whitespace-pre-wrap">{row.value}</dd>
               </div>
             ))}
           </dl>
           {signature ? (
-            <p className="mt-5 border-t border-outline-soft pt-4 text-sm">
+            <p className="mt-5 flex items-center gap-1.5 border-t border-outline-soft pt-4 text-sm text-brand">
+              <Icon name="check" className="h-4 w-4" />
               Signed by {signature.actor} · {signature.role} · {signature.date} {signature.time}
             </p>
           ) : null}
@@ -629,67 +678,6 @@ const EncounterRecord = ({
               {amendment.note} · {amendment.by} · {amendment.date} {amendment.time}
             </p>
           ))}
-          {canRecord ? (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {chosen.key === 'result_review' &&
-              ctl.rawEntries.some(
-                (e) =>
-                  e.step === 'lab_results' &&
-                  !ctl.rawEntries.some(
-                    (r) =>
-                      r.step === 'result_review' &&
-                      (r.values.resultEntryIds as string[]).includes(e.id),
-                  ),
-              ) ? (
-                <Button
-                  variant="outlined"
-                  onClick={() => setEntryEditor({ step: 'result_review' })}
-                >
-                  Review pending results
-                </Button>
-              ) : null}
-              {chosen.key === 'lab_results' &&
-              enc.data.lab_order.tests.some(
-                (t, index) => !enc.data.lab_results[enc.data.lab_order.items?.[index]?.id ?? t],
-              ) ? (
-                <Button variant="outlined" onClick={() => setEntryEditor({ step: 'lab_results' })}>
-                  Record pending results
-                </Button>
-              ) : null}
-              <Button variant="outlined" fullWidth={false} onClick={() => setAmendKey(chosen.key)}>
-                Add amendment
-              </Button>
-              {[
-                'vitals',
-                'complaint',
-                'lab_results',
-                'diagnosis',
-                'prescription',
-                'injection_order',
-                'injection',
-              ].includes(chosen.key) ? (
-                <Button
-                  variant="outlined"
-                  fullWidth={false}
-                  onClick={() =>
-                    setEntryEditor({
-                      step: chosen.key,
-                      target: ctl.rawEntries.find(
-                        (entry) => entry.id === enc.entries[chosen.key]?.id,
-                      ),
-                    })
-                  }
-                >
-                  Correct recorded values
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-          {current ? (
-            <Button className="mt-5" onClick={() => setSelected(undefined)}>
-              Continue to {STEP_DEFS[current].short}
-            </Button>
-          ) : null}
         </>
       );
     }
@@ -706,55 +694,18 @@ const EncounterRecord = ({
               {error}
             </p>
           ) : null}
-          <p className="mt-5 rounded-field bg-amber-bg p-3 text-sm text-amber-text">
-            Draft on this device · not signed
-          </p>
-          {chosen.key === 'investigation_review' &&
-          enc.data.investigation_review.decision === 'ordered' ? (
-            <Button
-              className="mt-4"
-              disabled={saving || ctl.loading}
-              onClick={() => {
-                ctl.skip('investigation_review');
-                setSelected('lab_order');
-              }}
-            >
-              Choose investigations
-            </Button>
-          ) : (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {together ? (
-                <Button
-                  fullWidth={false}
-                  className="flex-1"
-                  disabled={saving || ctl.loading}
-                  onClick={reviewBatch}
-                >
-                  {batchCloses
-                    ? `Review & complete visit (${batchNow.keys.length} sections)`
-                    : `Review & sign ${batchNow.keys.length} sections`}
-                </Button>
-              ) : null}
-              <Button
-                fullWidth={!together}
-                variant={together ? 'outlined' : 'primary'}
-                disabled={saving || ctl.loading}
-                onClick={review}
+          {nextStep && !serviceTask && !isChoosingInvestigations ? (
+            <div className="mt-5 text-right">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => choose(nextStep.key)}
+                className="min-h-0 text-sm font-semibold text-brand hover:underline"
               >
-                {reviewButtonLabel()}
-              </Button>
-              {nextStep && !serviceTask ? (
-                <Button
-                  fullWidth={false}
-                  variant="ghost"
-                  disabled={saving}
-                  onClick={() => choose(nextStep.key)}
-                >
-                  Next: {nextStep.short}
-                </Button>
-              ) : null}
+                Next: {nextStep.short} →
+              </button>
             </div>
-          )}
+          ) : null}
         </>
       );
     }
@@ -768,63 +719,272 @@ const EncounterRecord = ({
     );
   };
 
+  /** A signed section's one next step; corrections stay one tap away in the menu. */
+  const renderLockedPrimary = () => {
+    if (hasUnreviewedResults) {
+      return (
+        <Button fullWidth={false} onClick={() => setEntryEditor({ step: 'result_review' })}>
+          Review pending results
+        </Button>
+      );
+    }
+
+    if (hasUnrecordedResults) {
+      return (
+        <Button fullWidth={false} onClick={() => setEntryEditor({ step: 'lab_results' })}>
+          Record pending results
+        </Button>
+      );
+    }
+
+    if (current) {
+      return (
+        <Button fullWidth={false} onClick={() => setSelected(undefined)}>
+          Continue to {STEP_DEFS[current].short}
+        </Button>
+      );
+    }
+
+    return null;
+  };
+
+  const lockedMenu = canRecord
+    ? [
+        ...(isCorrectable
+          ? [
+              {
+                label: 'Correct recorded values',
+                onSelect: () =>
+                  setEntryEditor({
+                    step: chosen.key,
+                    target: ctl.rawEntries.find(
+                      (entry) => entry.id === enc.entries[chosen.key]?.id,
+                    ),
+                  }),
+              },
+            ]
+          : []),
+        { label: 'Add amendment', onSelect: () => setAmendKey(chosen.key) },
+      ]
+    : [];
+
+  const renderEditablePrimary = () => {
+    if (isChoosingInvestigations) {
+      return (
+        <Button
+          fullWidth={false}
+          disabled={saving || ctl.loading}
+          onClick={() => {
+            ctl.skip('investigation_review');
+            setSelected('lab_order');
+          }}
+        >
+          Choose investigations
+        </Button>
+      );
+    }
+
+    if (together) {
+      return (
+        <Button fullWidth={false} disabled={saving || ctl.loading} onClick={reviewBatch}>
+          {batchCloses
+            ? `Review & complete visit (${batchNow.keys.length} sections)`
+            : `Review & sign ${batchNow.keys.length} sections`}
+        </Button>
+      );
+    }
+
+    return (
+      <Button fullWidth={false} disabled={saving || ctl.loading} onClick={review}>
+        {reviewButtonLabel()}
+      </Button>
+    );
+  };
+
+  /** One decision at the foot of the task, with what has happened to the work beside it. */
+  const renderActionBar = () => {
+    if (editable) {
+      return (
+        <ActionBar note={<SaveStatus state="draft-saved" />}>{renderEditablePrimary()}</ActionBar>
+      );
+    }
+
+    if (!locked) {
+      return null;
+    }
+
+    const primary = renderLockedPrimary();
+
+    if (!primary && !lockedMenu.length) {
+      return null;
+    }
+
+    return (
+      <ActionBar>
+        {lockedMenu.length ? <ActionMenu label="Change this section" actions={lockedMenu} /> : null}
+        {primary}
+      </ActionBar>
+    );
+  };
+
   return (
-    <div className="workspace-page">
-      {offline ? (
-        <Banner title="Working offline" className="mb-4" compact>
-          Signed entries are visible elsewhere after sync.
-        </Banner>
-      ) : null}
-      <button
-        type="button"
-        className="mb-4 min-h-[44px] font-bold text-brand"
-        onClick={() => navigate(returnTo)}
-      >
-        {renderBackLabel()}
-      </button>
-      <header className="rounded-card border border-outline-soft bg-surface-raised p-4 sm:p-5">
-        <div className="flex flex-wrap justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="break-words text-2xl font-bold">{record.fullName}</h1>
-            <p className="mt-1 break-words font-mono text-sm text-ink-soft">{record.patientId}</p>
-          </div>
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <Button
-              variant="outlined"
-              fullWidth={false}
-              className="min-w-0 flex-1 px-2 text-sm sm:flex-none sm:px-3"
-              onClick={() => navigate(patientChartPath(patientId, 'history', { show: 'chart' }))}
+    <div className="mx-auto w-full max-w-[1280px] px-4 pb-8 pt-5 md:px-7 md:pt-7">
+      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-ink-muted">
+        {openedFromChart ? null : (
+          <>
+            <button
+              type="button"
+              className="min-h-0 hover:text-ink hover:underline"
+              onClick={() => navigate(returnTo)}
             >
-              Full medical chart
-            </Button>
-            {enc.id ? (
-              <Button
-                variant="outlined"
-                fullWidth={false}
-                className="min-w-0 flex-1 px-2 text-sm sm:flex-none sm:px-3"
-                onClick={viewSaved}
-              >
-                View signed entries
-              </Button>
-            ) : null}
-          </div>
+              {originLabel()}
+            </button>
+            <span aria-hidden="true"> / </span>
+          </>
+        )}
+        <button
+          type="button"
+          className="min-h-0 hover:text-ink hover:underline"
+          onClick={() => navigate(openedFromChart ? returnTo : patientChartPath(patientId, 'now'))}
+        >
+          {record.fullName}
+        </button>
+        <span aria-hidden="true"> / </span>
+        <span aria-current="page">Visit</span>
+      </nav>
+      <PatientBanner
+        nameAs="h1"
+        name={record.fullName}
+        patientId={record.patientId}
+        age={age === undefined ? 'Age not recorded' : `${age} years`}
+        sex={patientSexLabel(record.sex)}
+        provisional={record.identityStatus === 'provisional'}
+        visit={visitLabel}
+        alerts={<AllergyAlert patientId={patientId} />}
+      />
+      {!enc.id && canRecord ? (
+        <div className="mt-4 max-w-sm">
+          <CareServiceVisitFields
+            label="Visit for"
+            value={careChoice}
+            onChange={ctl.setCare}
+            keep={bookedService}
+          />
         </div>
-        <div className="mt-3">
-          <AllergyAlert patientId={patientId} />
-        </div>
-      </header>
-      <div className="my-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-extrabold">Current visit</h2>
-          <p className="mt-1 text-sm text-ink-soft">
-            {enc.id
-              ? `Opened ${enc.openedDate} · ${careName ? `${careName} · ` : ''}${VISIT_TYPE_NAMES[visitType]} visit`
-              : 'The visit starts when its first clinical entry is signed.'}
+      ) : null}
+      {enc.id ? (
+        <VisitProgrammeDetails patientId={patientId} encounterId={enc.id} visitType={visitType} />
+      ) : null}
+      {awaitingPayment && canRecord ? (
+        <section className="mt-4 rounded-card bg-amber-bg p-4">
+          <TextField
+            label="Seeing before payment: reason"
+            help={ENCOUNTER_FIELD_HELP.collectLater}
+            value={collectLaterReason}
+            onChange={(event) => setCollectLaterReason(event.target.value)}
+          />
+        </section>
+      ) : null}
+      {conflictingCorrections(ctl.rawEntries).length ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-card bg-amber-bg px-4 py-3 text-sm font-semibold text-amber-text"
+        >
+          Two corrections disagree. Check the signed entries before relying on them.
+        </p>
+      ) : null}
+      {readyTests.length && canRecord && chosen.key !== 'result_review' ? (
+        <section
+          role={criticalReady ? 'alert' : 'status'}
+          aria-label="Results ready"
+          className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card px-4 py-3 ${criticalReady ? 'border border-danger bg-danger-bg' : 'bg-brand-wash'}`}
+        >
+          <p className={`font-semibold ${criticalReady ? 'text-danger-strong' : 'text-brand'}`}>
+            {criticalReady
+              ? `! Critical result: ${readyTests.join(', ')}`
+              : `${readyTests.join(', ')} result${readyTests.length === 1 ? '' : 's'} ready`}
           </p>
-        </div>
+          <Button fullWidth={false} onClick={() => choose('result_review')}>
+            Review results
+          </Button>
+        </section>
+      ) : null}
+      {ctl.draftRestoredAt ? (
+        <p role="status" className="mt-4 text-sm text-amber-text">
+          Your unsaved draft from{' '}
+          {new Date(ctl.draftRestoredAt).toLocaleString('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+            day: 'numeric',
+            month: 'short',
+          })}{' '}
+          was restored.
+        </p>
+      ) : null}
+      <nav
+        ref={stepsNav}
+        aria-label="Visit tasks"
+        className="mt-5 flex gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible"
+      >
+        {steps.map((step) => {
+          const saved = Boolean(enc.sig[step.key]);
+          const skipped = enc.skipped.includes(step.key);
+          const active = step.key === current;
+          const isChosen = chosen.key === step.key;
+
+          const renderStepStatus = () => {
+            if (saved) {
+              return 'Signed';
+            }
+
+            if (active) {
+              return 'Current task';
+            }
+
+            if (skipped) {
+              return 'Not recorded, can revisit';
+            }
+
+            return 'Upcoming';
+          };
+
+          const stepTone = () => {
+            if (isChosen) {
+              return 'border-brand bg-brand-wash font-semibold text-brand';
+            }
+
+            if (saved) {
+              return 'border-outline-soft bg-surface-raised text-ink-soft';
+            }
+
+            return 'border-outline-soft bg-surface-raised text-ink';
+          };
+
+          return (
+            <button
+              key={step.key}
+              type="button"
+              disabled={
+                enc.closed &&
+                !saved &&
+                !['lab_results', 'result_review', 'dispense', 'injection'].includes(step.key)
+              }
+              aria-current={isChosen ? 'step' : undefined}
+              onClick={() => choose(step.key)}
+              className={`relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-field border px-3 text-sm focus-visible:outline-offset-[-2px] disabled:opacity-60 md:min-h-10 ${skipped ? 'border-dashed' : ''} ${stepTone()}`}
+            >
+              {saved ? <Icon name="check" className="h-4 w-4 text-brand" /> : null}
+              {step.short}
+              {active && !isChosen ? (
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber" />
+              ) : null}
+              <span className="sr-only">, {renderStepStatus()}</span>
+            </button>
+          );
+        })}
         {enc.id && canRecord && !enc.closed ? (
           <ActionMenu
-            label="Additional entries"
+            label="Add entry"
             actions={[
               {
                 label: 'Record another observation',
@@ -842,128 +1002,30 @@ const EncounterRecord = ({
             ]}
           />
         ) : null}
-      </div>
-      {!enc.id && canRecord ? (
-        <div className="mb-4 max-w-sm">
-          <CareServiceVisitFields
-            label="Visit for"
-            value={careChoice}
-            onChange={ctl.setCare}
-            keep={bookedService}
-          />
-        </div>
-      ) : null}
-      {enc.id ? (
-        <VisitProgrammeDetails patientId={patientId} encounterId={enc.id} visitType={visitType} />
-      ) : null}
-      {awaitingPayment && canRecord ? (
-        <section className="mb-5 space-y-2 rounded-field border border-amber-border bg-amber-bg p-4">
-          <h3 className="font-bold">See now — collect later</h3>
-          <p className="text-sm">
-            Care can continue before payment. Record a reason; the bill remains outstanding.
-          </p>
-          <TextField
-            label="Reason for seeing the patient before payment"
-            help={ENCOUNTER_FIELD_HELP.collectLater}
-            value={collectLaterReason}
-            onChange={(event) => setCollectLaterReason(event.target.value)}
-          />
-        </section>
-      ) : null}
-      {conflictingCorrections(ctl.rawEntries).length ? (
-        <p role="alert" className="mb-4 rounded-field bg-amber-bg p-4 text-sm text-amber-text">
-          Competing corrections need reconciliation. Review signed entries and Sync &amp; device.
-        </p>
-      ) : null}
-      {readyTests.length && canRecord && chosen.key !== 'result_review' ? (
-        <section
-          role={criticalReady ? 'alert' : 'status'}
-          aria-label="Results ready"
-          className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-field border p-4 ${criticalReady ? 'border-danger bg-danger-bg' : 'border-brand-tint bg-brand-wash'}`}
-        >
-          <p className={`font-bold ${criticalReady ? 'text-danger-strong' : 'text-brand'}`}>
-            {criticalReady
-              ? `Critical result: ${readyTests.join(', ')}`
-              : `${readyTests.join(', ')} result${readyTests.length === 1 ? '' : 's'} ready`}
-          </p>
-          <Button fullWidth={false} onClick={() => choose('result_review')}>
-            Review results
-          </Button>
-        </section>
-      ) : null}
-      {ctl.draftRestoredAt ? (
-        <p role="status" className="mb-4 rounded-field bg-amber-bg p-3 text-sm text-amber-text">
-          Unsaved work restored from {new Date(ctl.draftRestoredAt).toLocaleString('en-GB')}. Review
-          it before signing.
-        </p>
-      ) : null}
-      <div className="workspace-grid items-start">
-        <nav
-          aria-label="Visit tasks"
-          className="col-span-full flex min-w-0 gap-2 overflow-x-auto rounded-card border border-outline-soft bg-surface-raised p-2 lg:col-span-3 lg:row-span-2 lg:flex-col xl:col-span-2 xl:row-span-1"
-        >
-          {steps.map((step) => {
-            const saved = Boolean(enc.sig[step.key]);
-            const skipped = enc.skipped.includes(step.key);
-            const active = step.key === current;
-
-            const renderStepStatus = () => {
-              if (saved) {
-                return 'Signed';
-              }
-
-              if (active) {
-                return 'Current task';
-              }
-
-              if (skipped) {
-                return 'Not recorded · can revisit';
-              }
-
-              return 'Upcoming';
-            };
-
-            return (
-              <button
-                key={step.key}
-                type="button"
-                disabled={
-                  enc.closed &&
-                  !saved &&
-                  !['lab_results', 'result_review', 'dispense', 'injection'].includes(step.key)
-                }
-                aria-current={chosen.key === step.key ? 'step' : undefined}
-                onClick={() => choose(step.key)}
-                className={`min-h-[60px] shrink-0 rounded-field px-3 py-3 text-left text-sm focus-visible:outline-offset-[-2px] disabled:opacity-60 ${chosen.key === step.key ? 'bg-brand-wash font-bold text-brand' : 'text-ink-soft hover:bg-surface'}`}
-              >
-                <span className="block font-bold">{step.short}</span>
-                <span className="mt-1 block text-xs">{renderStepStatus()}</span>
-              </button>
-            );
-          })}
-        </nav>
-        <VisitSoFar
-          enc={enc}
-          visitSteps={steps.map((step) => step.key)}
-          current={chosen.key}
-          className="col-span-full min-w-0 lg:col-span-9 lg:col-start-4 xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:col-span-3 xl:col-start-10 xl:row-start-1 xl:max-h-[calc(100dvh-var(--app-header-h)-2rem)] xl:overflow-y-auto"
-        />
+      </nav>
+      <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <section
           aria-label="Current task"
-          className="col-span-full min-w-0 rounded-card border border-outline-soft bg-surface-raised p-4 sm:p-5 lg:col-span-9 lg:col-start-4 xl:col-span-7 xl:col-start-3 xl:row-start-1"
+          className="min-w-0 rounded-card border border-outline-soft bg-surface-raised p-4 sm:p-5"
         >
           <h2
             ref={heading}
             tabIndex={-1}
-            className="scroll-mt-20 text-2xl font-extrabold outline-none"
+            className="mb-4 scroll-mt-20 text-section-title outline-none"
           >
             {chosen.title}
           </h2>
-          <p className="mb-5 mt-1 text-sm text-ink-soft">{chosen.hint}</p>
           {pendingResultsPanel}
-          {renderStepActions()}
+          {renderStepBody()}
         </section>
+        <VisitSoFar
+          enc={enc}
+          visitSteps={steps.map((step) => step.key)}
+          current={chosen.key}
+          className="min-w-0 xl:sticky xl:top-[calc(var(--app-header-h)+1rem)] xl:max-h-[calc(100dvh-var(--app-header-h)-2rem)] xl:overflow-y-auto"
+        />
       </div>
+      {renderActionBar()}
       {batch ? (
         <ReviewSaveSheet
           title="Review this visit"
@@ -990,6 +1052,17 @@ const EncounterRecord = ({
           }
           onConfirm={() => void confirmBatch()}
           onClose={() => setBatch(undefined)}
+          alternative={
+            editable && batch.keys.length > 1 && batch.keys.includes(chosen.key)
+              ? {
+                  label: `Sign only ${chosen.short.toLowerCase()}`,
+                  onSelect: () => {
+                    setBatch(undefined);
+                    review();
+                  },
+                }
+              : undefined
+          }
           saving={saving}
           patientId={patientId}
         />

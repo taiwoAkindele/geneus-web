@@ -23,6 +23,8 @@ type Props = {
   sections?: { title: string; rows: { label: string; value: string }[] }[];
   /** Shown under the summary, e.g. what is not included yet. */
   note?: string;
+  /** A narrower way to save from the same review, e.g. signing only the current section. */
+  alternative?: { label: string; onSelect: () => void };
 };
 
 const Rows = ({ rows }: { rows: { label: string; value: string }[] }) => (
@@ -50,6 +52,7 @@ export const ReviewSaveSheet = ({
   patientId,
   sections,
   note,
+  alternative,
 }: Props) => (
   <Sheet onClose={onClose} closeDisabled={saving} eyebrow="Review before saving" title={title}>
     {patientId ? <SigningPatient patientId={patientId} label="Signing for" /> : null}
@@ -94,7 +97,12 @@ export const ReviewSaveSheet = ({
       <Button variant="primary" disabled={saving} loading={saving} onClick={onConfirm}>
         {confirmLabel}
       </Button>
-      <Button variant="outlined" disabled={saving} onClick={onClose}>
+      {alternative ? (
+        <Button variant="outlined" disabled={saving} onClick={alternative.onSelect}>
+          {alternative.label}
+        </Button>
+      ) : null}
+      <Button variant="ghost" disabled={saving} onClick={onClose}>
         Keep editing
       </Button>
     </div>

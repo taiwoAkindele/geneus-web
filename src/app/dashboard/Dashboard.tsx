@@ -1,6 +1,6 @@
 import { useEffect, useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Icon, Tag } from '@/ui';
+import { Avatar, Button, Icon, Tag } from '@/ui';
 import { useAuth, useAuthorizationContext, useSession } from '@/session';
 import { useAppointments } from '@/modules/front-desk/appointments';
 import { readDeviceUnit, useIncomingHandoffs, useUnits } from '@/modules/operations/units';
@@ -27,7 +27,7 @@ const Section = ({
   children,
 }: {
   title: string;
-  description: string;
+  description?: string;
   to: string;
   linkLabel?: string;
   count?: number;
@@ -65,19 +65,17 @@ const Section = ({
   return (
     <section
       aria-labelledby={id}
-      className="min-w-0 overflow-hidden rounded-card border border-outline-soft bg-white"
+      className="min-w-0 overflow-hidden rounded-card border border-outline-soft bg-surface-raised"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-outline-soft px-4 py-4 md:px-5">
+      <div className="flex items-center justify-between gap-3 border-b border-outline-soft px-4 py-3 md:px-5">
         <div>
-          <h2 id={id} className="flex items-center gap-2 text-[17px] font-extrabold">
+          <h2 id={id} className="flex items-center gap-2 text-card-title">
             {title}
             {!loading && !error && count !== undefined ? (
-              <span className="rounded-full bg-brand-wash px-2 py-0.5 font-mono text-xs text-brand">
-                {count}
-              </span>
+              <span className="text-ink-muted">· {count}</span>
             ) : null}
           </h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">{description}</p>
+          {description ? <p className="mt-0.5 text-[13px] text-ink-muted">{description}</p> : null}
         </div>
         <Link
           to={to}
@@ -104,8 +102,29 @@ const dateTime = (at: string) =>
     minute: '2-digit',
   });
 
-const statValue = (loading: boolean, error: Error | undefined, value: number | undefined) =>
-  loading || error ? '—' : String(value ?? 0);
+/** A greeting by the time of day on this device. */
+const greetingFor = (date: Date) => {
+  const hour = date.getHours();
+
+  if (hour < 12) {
+    return 'Good morning';
+  }
+
+  if (hour < 17) {
+    return 'Good afternoon';
+  }
+
+  return 'Good evening';
+};
+
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
 
 const StockAttention = () => {
   const query = useStock();
@@ -117,8 +136,7 @@ const StockAttention = () => {
 
   return (
     <Section
-      title="Stock to review"
-      description="Recorded balances at or below the item's reorder level."
+      title="Low stock"
       to="/stock?level=low"
       linkLabel="Open stock"
       count={low.length}
@@ -228,7 +246,7 @@ const FacilityWork = () => {
       ? [
           {
             label: 'Staff',
-            detail: `${roster.length} active staff profiles · not an attendance count`,
+            detail: `${roster.length} active staff`,
             to: '/admin/staff',
             icon: 'patients' as const,
           },
@@ -270,7 +288,6 @@ const FacilityWork = () => {
   return (
     <Section
       title="Facility management"
-      description="Your management duties, alongside your daily work."
       to="/settings"
       linkLabel="Settings"
       loading={loading || units.loading}
@@ -301,9 +318,7 @@ const FacilityWork = () => {
           ))}
         </ul>
       ) : (
-        <Empty>
-          Your account has access to facility settings. Open Settings to see available tasks.
-        </Empty>
+        <Empty>Open Settings to manage the facility.</Empty>
       )}
       {!units.loading &&
       !units.error &&
@@ -326,7 +341,7 @@ const FacilityWork = () => {
 };
 
 export const Dashboard = () => {
-  const { user, facility, notifications, notificationsLoading, notificationsError } = useSession();
+  const { user, shift, notifications, notificationsLoading, notificationsError } = useSession();
   const context = useAuthorizationContext();
   const access = dashboardAccess(context);
   const careFirst = access.care && context.role !== 'cashier' && context.role !== 'records_officer';
@@ -347,55 +362,9 @@ export const Dashboard = () => {
     document.title = 'Home · Geneus Health';
   }, []);
 
-  const metrics = [
-    ...(access.care
-      ? [
-          {
-            label: 'Visits started today',
-            value: statValue(care.loading, care.error, care.data?.today),
-            detail: 'By local start date',
-            to: `/encounters?queue=all&visitFrom=${today}&visitTo=${today}`,
-          },
-          {
-            label: 'Visits in progress',
-            value: statValue(care.loading, care.error, care.data?.open.length),
-            detail: 'All dates · unfinished care',
-            to: '/encounters?queue=all&visitStatus=Open',
-          },
-        ]
-      : []),
-    ...(access.appointments
-      ? [
-          {
-            label: 'Bookings today',
-            value: statValue(appointments.loading, appointments.error, todayAppointments.length),
-            detail: 'Not an arrival count',
-            to: '/appointments?group=today',
-          },
-        ]
-      : []),
-    ...(access.billing
-      ? [
-          {
-            label: 'Accounts with balances',
-            value: statValue(
-              billing.loading,
-              billing.error,
-              billing.data
-                ? new Set(billing.data.accounts.map((account) => account.patientId)).size
-                : undefined,
-            ),
-            detail: 'All dates · on this device',
-            to: '/billing?tab=collections',
-          },
-        ]
-      : []),
-  ].slice(0, 4);
-
   const carePanel = access.care ? (
     <Section
-      title="Visits in progress"
-      description="Unfinished care · oldest started first. This is not an arrival queue."
+      title="Your work now"
       to="/encounters?queue=all&visitStatus=Open"
       count={care.data?.open.length}
       loading={care.loading}
@@ -403,21 +372,24 @@ export const Dashboard = () => {
       reload={care.reload}
     >
       {!care.data?.open.length ? (
-        <Empty>No unfinished visits on this device. Find a patient to start recording care.</Empty>
+        <Empty>No visits in progress.</Empty>
       ) : (
         <ul className="divide-y divide-outline-soft">
           {care.data.open.slice(0, 4).map((visit) => (
             <li
               key={visit.id}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 md:px-5"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 md:px-5"
             >
-              <div className="min-w-0 flex-1 basis-[170px]">
-                <h3 className="font-bold">{visit.patientName}</h3>
-                <p className="mt-1 break-all font-mono text-[11px] text-ink-muted">
-                  {visit.patientId}
-                </p>
-                <p className="mt-2 text-sm text-ink-soft">{visit.nextAction}</p>
-                <p className="mt-1 text-xs text-ink-muted">Started {dateTime(visit.openedOn)}</p>
+              <Avatar size="sm" tone="green" className="h-9 w-9 text-xs">
+                {initialsOf(visit.patientName)}
+              </Avatar>
+              <div className="min-w-0 flex-1 basis-[150px]">
+                <h3 className="font-semibold">{visit.patientName}</h3>
+                <p className="break-all font-mono text-xs text-ink-muted">{visit.patientId}</p>
+              </div>
+              <div className="min-w-0 basis-[140px] text-sm">
+                <p>{visit.nextAction}</p>
+                <p className="text-xs text-ink-muted">Started {dateTime(visit.openedOn)}</p>
               </div>
               <Link
                 to={
@@ -425,10 +397,9 @@ export const Dashboard = () => {
                     ? visitRecordPath(visit.patientId, visit.id, '/home')
                     : patientChartPath(visit.patientId, 'visits', { visit: visit.id })
                 }
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-field bg-brand-wash px-3 py-2 text-sm font-bold text-brand hover:bg-brand-tint"
+                className="ui-button bg-brand text-white hover:bg-brand-hover"
               >
-                {context.permissions.includes('encounter:record') ? 'Continue visit' : 'View visit'}
-                <Icon name="chevron" className="h-4 w-4" />
+                {context.permissions.includes('encounter:record') ? 'Continue' : 'View'}
               </Link>
             </li>
           ))}
@@ -439,8 +410,7 @@ export const Dashboard = () => {
 
   const appointmentsPanel = access.appointments ? (
     <Section
-      title="Today's appointments"
-      description="Planned bookings · open a patient to review or begin care."
+      title="Booked for today"
       to="/appointments?group=today"
       count={todayAppointments.length}
       loading={appointments.loading}
@@ -448,9 +418,7 @@ export const Dashboard = () => {
       reload={appointments.reload}
     >
       {!todayAppointments.length ? (
-        <Empty>
-          No outstanding bookings for today on this device. Upcoming bookings are in Appointments.
-        </Empty>
+        <Empty>No bookings for today.</Empty>
       ) : (
         <ul className="divide-y divide-outline-soft">
           {todayAppointments.slice(0, 3).map((appointment) => (
@@ -463,12 +431,12 @@ export const Dashboard = () => {
                   {appointment.when}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-bold">{appointment.patient.name}</span>
+                  <span className="block font-semibold">{appointment.patient.name}</span>
                   <span className="mt-1 block text-sm text-ink-soft">{appointment.reason}</span>
-                  <span className="mt-1 block text-xs text-ink-muted">
-                    {appointment.encounterId ? 'Visit already started' : 'Planned booking'}
-                  </span>
                 </span>
+                <Tag tone={appointment.encounterId ? 'slate' : 'neutral'}>
+                  {appointment.encounterId ? 'Visit started' : 'Booked'}
+                </Tag>
                 <Icon name="chevron" className="mt-1 h-4 w-4 text-ink-muted" />
               </Link>
             </li>
@@ -480,8 +448,7 @@ export const Dashboard = () => {
 
   const billingPanel = access.billing ? (
     <Section
-      title="Billing & collections"
-      description="Outstanding accounts · oldest charge first. Open an account to review its bill."
+      title="Outstanding bills"
       to="/billing?tab=collections"
       linkLabel="Open billing"
       count={
@@ -495,21 +462,16 @@ export const Dashboard = () => {
     >
       {billing.data?.collected.length ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-outline-soft bg-brand-wash px-4 py-3 text-sm md:px-5">
-          <span className="text-ink-soft">Net collected today</span>
+          <span className="text-ink-soft">Collected today</span>
           {billing.data.collected.map(([currency, amount]) => (
             <strong key={currency} className="font-mono text-brand">
               {formatMoney(amount, currency)}
             </strong>
           ))}
-          <span className="w-full text-xs text-ink-muted">
-            By payment date · reversals deducted · currencies kept separate
-          </span>
         </div>
       ) : null}
       {!billing.data?.accounts.length ? (
-        <Empty>
-          No outstanding balances on this device. Open Billing to find a bill or review receipts.
-        </Empty>
+        <Empty>No outstanding bills.</Empty>
       ) : (
         <ul className="divide-y divide-outline-soft">
           {billing.data.accounts.slice(0, 3).map((account) => (
@@ -562,9 +524,6 @@ export const Dashboard = () => {
             <h2 className="text-sm font-bold text-amber-text">
               {review} {review === 1 ? 'record needs' : 'records need'} review
             </h2>
-            <p className="mt-0.5 text-xs text-ink-soft">
-              A queued change was refused. Reading the alert does not resolve it.
-            </p>
           </div>
           <Link
             to="/sync"
@@ -604,12 +563,11 @@ export const Dashboard = () => {
               year: 'numeric',
             })}
           </p>
-          <h1 className="mt-1 text-[30px] font-extrabold tracking-[-0.03em]">Home</h1>
-          <p className="mt-1 text-sm text-ink-soft">
-            Welcome, {user.name}.{' '}
-            <span className="block sm:inline">Your work at {facility.name}.</span>
-          </p>
+          <h1 className="mt-1 text-page-title">
+            {greetingFor(new Date())}, {user.name}
+          </h1>
         </div>
+        {shift && !shift.ended ? <Tag>Shift ends {shift.endsAtLabel}</Tag> : null}
       </header>
       <SetupProgressCard />
       <WorkforceHome />
@@ -634,45 +592,14 @@ export const Dashboard = () => {
           />
         </section>
       ) : null}
-      {user.roles.length > 1 ? (
-        <p className="text-xs font-semibold text-ink-muted">
-          {user.role} · all your duties in one place
-        </p>
-      ) : null}
       {renderNotificationNotice()}
-      {metrics.length ? (
-        <section
-          aria-label="Work summary"
-          className="order-2 grid xl:order-none grid-cols-2 gap-2 md:gap-3 xl:grid-cols-4"
-        >
-          {metrics.map((metric) => (
-            <Link
-              key={metric.label}
-              to={metric.to}
-              className="min-w-0 rounded-card border border-outline-soft bg-white px-3 py-3 hover:border-brand md:px-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[25px] font-semibold leading-none text-brand">
-                  {metric.value}
-                </span>
-                <Icon name="chevron" className="h-4 w-4 text-ink-muted" />
-              </div>
-              <p className="mt-2 text-[13px] font-bold">{metric.label}</p>
-              <p className="mt-1 text-[11px] text-ink-muted">{metric.detail}</p>
-            </Link>
-          ))}
-        </section>
-      ) : null}
       <div className="order-1 grid items-start gap-5 xl:order-none xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
           {renderFirstPanel()}
           {careFirst || billingFirst ? appointmentsPanel : null}
           {!access.care && !access.billing ? (
             <section className="rounded-card border border-outline-soft bg-white p-5">
-              <h2 className="text-[17px] font-extrabold">Daily registers</h2>
-              <p className="mt-2 text-sm text-ink-soft">
-                Record and review the facility's programme entries.
-              </p>
+              <h2 className="text-card-title">Daily registers</h2>
               <Link
                 to="/registers"
                 className="mt-3 inline-flex min-h-[44px] items-center gap-1 font-bold text-brand"
@@ -707,15 +634,6 @@ export const Dashboard = () => {
           ) : null}
         </div>
       </div>
-      <p className="order-3 flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
-        <Icon name="sync" className="mt-0.5 h-3.5 w-3.5" />
-        <span>
-          Based on records saved on this device. Other devices' changes arrive when it syncs.{' '}
-          <Link to="/sync" className="font-semibold text-brand underline">
-            View sync status
-          </Link>
-        </span>
-      </p>
     </div>
   );
 };

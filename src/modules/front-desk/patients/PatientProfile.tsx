@@ -10,7 +10,7 @@ import {
   type AuthorizationContext,
 } from '@shared';
 import { useInpatient, withAdmission } from '@/modules/clinical/inpatient';
-import { ActionMenu, Button, SectionTabs } from '@/ui';
+import { ActionMenu, Button, PatientBanner, SectionTabs } from '@/ui';
 import { useAuthorizationContext, useSession } from '@/session';
 import { useLiveQuery } from '@/data';
 import { patientClinicalRecord } from '@/data/repos/clinical';
@@ -29,12 +29,17 @@ import {
   type VisitAction,
 } from '@/modules/clinical/encounter';
 import { currentAge, usePatient } from '@/modules/front-desk/search';
-import { ClinicalRecordManager } from './ClinicalRecordManager';
+import {
+  ClinicalRecordManager,
+  CROSS_VISIT_VIEWS,
+  type ClinicalRecordView,
+} from './ClinicalRecordManager';
 import { PersonalDetails, PersonalDetailsEditor } from './PersonalDetails';
 import { VisitRecord } from './VisitRecord';
 import { PatientNow } from './PatientNow';
 import { HISTORY_PERIODS, PatientHistory, type HistoryPeriod } from './PatientHistory';
 import {
+  CLINICAL_PATIENTS,
   PATIENT_TABS,
   isPatientListReturn,
   opensChartFirst,
@@ -53,7 +58,13 @@ const Message = ({ children }: { children: React.ReactNode }) => (
 const defaultTab = (context: Pick<AuthorizationContext, 'role' | 'permissions'>): PatientTab =>
   opensChartFirst(context) ? 'now' : 'details';
 
-export const PatientProfile = ({ patientId }: { patientId?: string }) => {
+type Props = {
+  patientId?: string;
+  /** Unit handoffs are switched off in this version; the screen decides. */
+  canSendToUnit?: boolean;
+};
+
+export const PatientProfile = ({ patientId, canSendToUnit = false }: Props) => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const context = useAuthorizationContext();
@@ -115,10 +126,9 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
     Boolean(admissionParam) ||
     history.some((visit) => visit.careType === 'inpatient' || visit.careType === 'past_inpatient');
 
-  // Tabs this person can use. Without chart access only details and bookings are offered.
-  const tabs: PatientTab[] = canChart
-    ? ['now', 'history', 'clinical', 'details']
-    : ['history', 'details'];
+  // Tabs this person can use. The chart is clinical work: personal details live with Front Desk.
+  // Without chart access only details and bookings are offered.
+  const tabs: PatientTab[] = canChart ? ['now', 'history', 'clinical'] : ['history', 'details'];
 
   const views: HistoryView[] = canChart
     ? [
@@ -126,7 +136,6 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
         ...(hasStays ? ['stays' as const] : []),
         'appointments',
         ...(clinicalDocumentAccess(context) ? ['documents' as const] : []),
-        'chart',
       ]
     : ['appointments'];
 
@@ -136,8 +145,18 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
   const show: HistoryView =
     showValue && views.includes(showValue as HistoryView) ? (showValue as HistoryView) : views[0];
 
-  const requested: PatientTab =
-    resolved && tabs.includes(resolved.tab) ? resolved.tab : defaultTab(context);
+  // The former chart-across-visits view now lives in Clinical record; old links open it there.
+  const openedFormerChart = resolved?.tab === 'history' && showValue === 'chart' && canChart;
+
+  const requestedTab = (): PatientTab => {
+    if (openedFormerChart) {
+      return 'clinical';
+    }
+
+    return resolved && tabs.includes(resolved.tab) ? resolved.tab : defaultTab(context);
+  };
+
+  const requested = requestedTab();
 
   // A link to the current stay opens it on Now; a departed stay is read under Hospital stays.
   const tab: PatientTab =
@@ -156,9 +175,10 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
 
   const categoryValue = params.get('category') ?? 'problem';
 
-  const kind = ClinicalKind.safeParse(categoryValue).success
-    ? (categoryValue as ClinicalKind)
-    : 'problem';
+  const recordView: ClinicalRecordView =
+    ClinicalKind.safeParse(categoryValue).success || categoryValue in CROSS_VISIT_VIEWS
+      ? (categoryValue as ClinicalRecordView)
+      : 'problem';
 
   useEffect(() => {
     document.title = PATIENT_TABS[tab] + ' · Patient record · Geneus Health';
@@ -228,7 +248,7 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
 
   const returnPath = '/patients/profile?' + currentParams();
 
-  const changeTab = (value: PatientTab, category?: ClinicalKind) =>
+  const changeTab = (value: PatientTab, category?: ClinicalRecordView) =>
     setParams(() => {
       const next = currentParams();
       next.set('tab', value);
@@ -358,21 +378,30 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
     allergy: 'Review recorded allergies before care',
   };
 
-  const canBill = context.permissions.some((permission) =>
-    ['payment:receive', 'payment:waive', 'fee_item:manage'].includes(permission),
-  );
+  // Front Desk's own patient page holds personal details, booking and the patient card.
+  const frontDeskDetailsPath = `/patients/profile?${new URLSearchParams({ patient: patientId, tab: 'details' })}`;
 
-  const actions = context.permissions.includes('handoff:create')
-    ? [
-        {
-          label: 'Send to another unit',
-          onSelect: () =>
-            navigate('/patients/send-to-unit', {
-              state: { patientId: active?.patientId ?? patientId, encounterId: active?.id },
-            }),
-        },
-      ]
-    : [];
+  const age = currentAge(record);
+
+  // The breadcrumb names the list this chart was opened from.
+  const listReturn = isPatientListReturn(params.get('from'))
+    ? params.get('from')
+    : patientListPath(context);
+
+  const listLabel = listReturn?.startsWith(CLINICAL_PATIENTS) ? 'Patient charts' : 'Patients';
+
+  const actions =
+    canSendToUnit && context.permissions.includes('handoff:create')
+      ? [
+          {
+            label: 'Send to another unit',
+            onSelect: () =>
+              navigate('/patients/send-to-unit', {
+                state: { patientId: active?.patientId ?? patientId, encounterId: active?.id },
+              }),
+          },
+        ]
+      : [];
 
   const relatedIds = new Set(chart.data?.patients.map((item) => item.patientId) ?? [patientId]);
 
@@ -525,7 +554,6 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
           onStartAppointment={startAppointment}
           onVisit={viewVisit}
           onVisitAction={visitAction}
-          onClinical={onClinical}
         />
       );
     }
@@ -563,14 +591,11 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
   };
 
   return (
-    <div className="min-h-screen bg-white px-4 pb-8 pt-4 md:px-8">
-      <nav
-        aria-label="Breadcrumb"
-        className="mb-2 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-soft"
-      >
+    <div className="mx-auto w-full max-w-[1280px] px-4 pb-8 pt-5 md:px-7 md:pt-7">
+      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-ink-muted">
         <button
           type="button"
-          className="min-h-[32px] font-semibold text-brand"
+          className="min-h-0 hover:text-ink hover:underline"
           onClick={() =>
             navigate(
               isPatientListReturn(params.get('from'))
@@ -579,19 +604,17 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
             )
           }
         >
-          Patients
+          {listLabel}
         </button>
+        <span aria-hidden="true"> / </span>
+        <span aria-current="page">{record.patientId}</span>
       </nav>
       {record.identityStatus === 'provisional' ? (
         <section
-          className="my-3 space-y-2 rounded-field bg-amber-bg p-4 text-sm text-amber-text"
+          className="mb-3 flex flex-wrap items-center gap-2 rounded-card bg-amber-bg px-4 py-3 text-sm text-amber-text"
           aria-label="Provisional patient identity"
         >
-          <h2 className="font-bold">Identity not yet known</h2>
-          <p>
-            This is a provisional record. Confirm the patient ID before care. Add identity when
-            reliable information becomes available.
-          </p>
+          <h2 className="mr-auto font-semibold">Identity not yet confirmed</h2>
           {canEdit ? (
             <Button variant="outlined" fullWidth={false} onClick={() => setEditing(true)}>
               Identify patient
@@ -610,67 +633,42 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
           ) : null}
         </section>
       ) : null}
-      <header className="border-b border-outline-soft pb-2">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="break-words text-[28px] font-extrabold tracking-tight">
-              {record.fullName}
-            </h1>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-soft">
-              <span className="break-all font-mono">{record.patientId}</span>
-              <span>
-                {currentAge(record) === undefined
-                  ? 'Age not recorded'
-                  : String(currentAge(record)) + ' years'}{' '}
-                · {patientSexLabel(record.sex)}
-              </span>
-              {currentAdmission ? (
-                <span className="font-semibold text-brand">Inpatient · {stayPlace}</span>
-              ) : null}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
+      <PatientBanner
+        nameAs="h1"
+        name={record.fullName}
+        patientId={record.patientId}
+        age={age === undefined ? 'Age not recorded' : `${age} years`}
+        sex={patientSexLabel(record.sex)}
+        phone={record.phone ?? undefined}
+        provisional={record.identityStatus === 'provisional'}
+        visit={currentAdmission ? `Inpatient · ${stayPlace}` : undefined}
+        alerts={<AllergyAlert patientId={record.patientId} />}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
             {renderPrimaryAction()}
-            {canBook && !reading ? (
-              <Button variant="outlined" fullWidth={false} onClick={() => setBooking(true)}>
-                Book appointment
-              </Button>
-            ) : null}
-            <Button variant="outlined" fullWidth={false} onClick={() => setCardOpen(true)}>
-              Print patient card
-            </Button>
-            {canBill ? (
-              <Button
-                variant="outlined"
-                fullWidth={false}
-                onClick={() => navigate('/billing?patient=' + encodeURIComponent(patientId))}
-              >
-                Billing account
-              </Button>
-            ) : null}
             {actions.length ? <ActionMenu label="More actions" actions={actions} /> : null}
           </div>
-        </div>
-        <div className="mt-4">
-          <AllergyAlert patientId={record.patientId} />
-        </div>
-      </header>
+        }
+      />
       {admissions.error ? (
-        <p role="alert" className="my-4 text-sm text-amber-text">
+        <p role="alert" className="mt-4 text-sm text-amber-text">
           Inpatient status could not be read.{' '}
           <Button variant="ghost" fullWidth={false} onClick={admissions.reload}>
-            Retry admission status
+            Try again
           </Button>
         </p>
       ) : null}
       {tab !== 'details' ? (
-        <div className="mb-3">
-          <CheckInCoverPrompt patientId={record.patientId} onRecord={() => changeTab('details')} />
+        <div className="mt-3">
+          <CheckInCoverPrompt
+            patientId={record.patientId}
+            onRecord={() => navigate(frontDeskDetailsPath)}
+          />
         </div>
       ) : null}
       <SectionTabs
         label="Patient record sections"
-        className="mb-5"
+        className="mb-5 mt-4"
         value={tab}
         onChange={(value) => changeTab(value)}
         options={tabs.map((value) => ({ value, label: PATIENT_TABS[value] }))}
@@ -678,12 +676,11 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
       {needsAttention ? (
         <div
           role="alert"
-          className="mb-5 rounded-field border border-amber-border bg-amber-bg p-4 text-sm text-amber-text"
+          className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-card bg-amber-bg px-4 py-3 text-sm font-semibold text-amber-text"
         >
-          Some records for this patient need sync review. Signed on this device does not mean
-          accepted by the server.{' '}
+          Some of this patient's records were not accepted by the server.
           <Button variant="ghost" fullWidth={false} onClick={() => navigate('/sync')}>
-            Open Sync &amp; device
+            Review
           </Button>
         </div>
       ) : null}
@@ -691,16 +688,18 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
         <p role="alert" className="mb-4 text-sm text-amber-text">
           Sync review status could not be read.{' '}
           <button type="button" className="font-bold text-brand" onClick={rejections.reload}>
-            Retry sync status
+            Try again
           </button>
         </p>
       ) : null}
       {chart.data &&
       new Set(chart.data.current.map((event) => event.recordId)).size <
         chart.data.current.length ? (
-        <p role="alert" className="mb-4 rounded-field bg-amber-bg p-4 text-sm text-amber-text">
-          Competing clinical versions need reconciliation. Review all versions and Sync &amp; device
-          before relying on the record.
+        <p
+          role="alert"
+          className="mb-4 rounded-card bg-amber-bg px-4 py-3 text-sm font-semibold text-amber-text"
+        >
+          This record has competing versions. Check them before relying on it.
         </p>
       ) : null}
       <div id="patient-section-heading" tabIndex={-1} className="outline-none">
@@ -730,12 +729,13 @@ export const PatientProfile = ({ patientId }: { patientId?: string }) => {
         {tab === 'history' ? renderHistoryTab() : null}
         {tab === 'clinical' && chart.data ? (
           <ClinicalRecordManager
-            key={kind}
+            key={recordView}
             patientId={patientId}
             data={chart.data}
-            kind={kind}
+            view={recordView}
             canRecord={canRecord}
-            onKindChange={onClinical}
+            onViewChange={(value) => changeTab('clinical', value)}
+            onVisit={(id) => viewVisit(id)}
             onRefresh={chart.reload}
           />
         ) : null}

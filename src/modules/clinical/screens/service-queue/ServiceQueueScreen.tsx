@@ -2,7 +2,16 @@ import { CatalogueBrowser } from '@/modules/finance/billing';
 import { useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthorizationContext } from '@/session';
-import { Button, DataTable, Icon, SectionTabs, Tag, type TableColumn } from '@/ui';
+import {
+  Button,
+  DataTable,
+  Icon,
+  PageHeader,
+  SectionTabs,
+  StateMessage,
+  Tag,
+  type TableColumn,
+} from '@/ui';
 import { usePatients } from '@/modules/front-desk/search';
 import { useRequestQueues, type ServiceRequest, visitDate } from '@/modules/clinical/encounter';
 import { PatientChartAccess } from '@/modules/front-desk/patients';
@@ -19,6 +28,7 @@ const COPY = {
     items: 'Tests',
     search: 'Patient name, ID or test',
     open: 'Record results',
+    openTab: 'Open requests',
     empty: 'No test requests',
   },
   pharmacy: {
@@ -26,6 +36,7 @@ const COPY = {
     items: 'Medicines',
     search: 'Patient name, ID or medicine',
     open: 'Dispense',
+    openTab: 'To dispense',
     empty: 'No prescriptions',
   },
 } as const;
@@ -136,6 +147,29 @@ const ServiceQueue = ({ station }: { station: Station }) => {
     return labRequestPath(r.patientId, r.encounterId);
   };
 
+  const renderStatus = (r: ServiceRequest) => {
+    if (r.billingPending) {
+      return <Tag tone="amber">Billing review · {r.billingPending}</Tag>;
+    }
+
+    if (r.superseded) {
+      return <Tag>Revised prescription</Tag>;
+    }
+
+    if (tab === 'open') {
+      return <Tag tone={r.partSupplied ? 'slate' : 'amber'}>{openStatusText(r)}</Tag>;
+    }
+
+    return (
+      <>
+        <Tag tone="green">{doneStatusText(r)}</Tag>
+        {r.completedOn ? (
+          <p className="mt-1 text-xs text-ink-soft">{visitDate(r.completedOn)}</p>
+        ) : null}
+      </>
+    );
+  };
+
   const columns: TableColumn<ServiceRequest>[] = [
     {
       key: 'patient',
@@ -143,10 +177,16 @@ const ServiceQueue = ({ station }: { station: Station }) => {
       sortValue: (r) => patient.get(r.patientId)?.fullName ?? r.patientId,
       render: (r) => (
         <div className="min-w-[140px]">
-          <p className="font-bold">
+          <button
+            type="button"
+            className="min-h-0 text-left font-semibold text-ink hover:underline"
+            onClick={() => navigate(requestPath(r))}
+          >
             {patient.get(r.patientId)?.fullName ?? 'Patient not on this device'}
-          </p>
+          </button>
           <p className="break-all font-mono text-xs text-ink-soft">{r.patientId}</p>
+          <p className="mt-1 text-sm md:hidden">{r.items.join(', ')}</p>
+          <div className="mt-2 md:hidden">{renderStatus(r)}</div>
         </div>
       ),
     },
@@ -160,49 +200,14 @@ const ServiceQueue = ({ station }: { station: Station }) => {
     {
       key: 'items',
       label: copy.items,
-      render: (r) => (
-        <div className="flex max-w-[360px] flex-wrap gap-1">
-          {r.items.map((item, index) => (
-            <Tag
-              key={item + index}
-              tone={
-                station === 'lab' && tab === 'open' && !r.pending.includes(item)
-                  ? 'green'
-                  : 'neutral'
-              }
-            >
-              {item}
-            </Tag>
-          ))}
-        </div>
-      ),
+      className: 'hidden md:table-cell',
+      render: (r) => <p className="max-w-[360px] break-words">{r.items.join(', ')}</p>,
     },
     {
       key: 'status',
       label: 'Status',
       className: 'hidden md:table-cell',
-      render: (r) => {
-        if (r.billingPending) {
-          return <Tag tone="amber">Billing review · {r.billingPending}</Tag>;
-        }
-
-        if (r.superseded) {
-          return <Tag>Revised prescription</Tag>;
-        }
-
-        if (tab === 'open') {
-          return <Tag tone="amber">{openStatusText(r)}</Tag>;
-        }
-
-        return (
-          <>
-            <Tag tone="green">{doneStatusText(r)}</Tag>
-            {r.completedOn ? (
-              <p className="mt-1 text-xs text-ink-soft">{visitDate(r.completedOn)}</p>
-            ) : null}
-          </>
-        );
-      },
+      render: (r) => renderStatus(r),
     },
     // Financial review is separate from clinical signing; earlier lab sources open visit history.
     {
@@ -212,16 +217,11 @@ const ServiceQueue = ({ station }: { station: Station }) => {
         const to = requestPath(r);
 
         return tab === 'open' ? (
-          <Button fullWidth={false} className="px-3 text-sm" onClick={() => navigate(to)}>
-            {copy.open}
+          <Button fullWidth={false} onClick={() => navigate(to)}>
+            {r.partSupplied ? 'Continue' : copy.open}
           </Button>
         ) : (
-          <Button
-            variant="outlined"
-            fullWidth={false}
-            className="px-3 text-sm"
-            onClick={() => navigate(to)}
-          >
+          <Button variant="ghost" fullWidth={false} onClick={() => navigate(to)}>
             View
           </Button>
         );
@@ -231,17 +231,24 @@ const ServiceQueue = ({ station }: { station: Station }) => {
 
   const renderQueue = () => {
     if (queues.loading || patients.loading) {
-      return <p role="status">Reading requests…</p>;
+      return (
+        <p role="status" className="text-sm text-ink-soft">
+          Reading requests…
+        </p>
+      );
     }
 
     if (queues.error) {
       return (
-        <div role="alert">
-          <p>Requests could not be read.</p>
-          <Button fullWidth={false} onClick={queues.reload}>
-            Try again
-          </Button>
-        </div>
+        <StateMessage
+          kind="error"
+          title="Requests could not be read"
+          action={
+            <Button variant="outlined" fullWidth={false} onClick={queues.reload}>
+              Try again
+            </Button>
+          }
+        />
       );
     }
 
@@ -255,33 +262,37 @@ const ServiceQueue = ({ station }: { station: Station }) => {
           page={page}
           onPageChange={(value) => set({ page: String(value) })}
           columns={columns}
+          onRowOpen={(r) => navigate(requestPath(r))}
         />
       );
     }
 
+    if (query) {
+      return <StateMessage kind="no-results" title="No requests match this search" />;
+    }
+
     return (
-      <p className="rounded-field border border-dashed border-outline p-6">
-        {query
-          ? 'No requests match this search.'
-          : `${copy.empty} ${tab === 'open' ? 'waiting' : 'completed yet'}.`}
-      </p>
+      <StateMessage
+        kind="empty"
+        title={`${copy.empty} ${tab === 'open' ? 'waiting' : 'completed yet'}`}
+      />
     );
   };
 
   return (
-    <div className="min-h-screen space-y-5 bg-white px-4 py-5 md:px-8">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-[28px] font-extrabold">{copy.title}</h1>
-        {station === 'lab' ? <ModuleSettingsMenu module="laboratory" /> : null}
-      </header>
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 py-5 md:px-7 md:py-7">
+      <PageHeader
+        title={copy.title}
+        className="mb-0"
+        actions={station === 'lab' ? <ModuleSettingsMenu module="laboratory" /> : undefined}
+      />
       <SectionTabs
         label={`${copy.title} requests`}
         value={tab}
         onChange={(value) => set({ tab: value === 'open' ? '' : value, page: '' })}
         options={[
-          { value: 'catalogue', label: 'Catalogue' },
-          { value: 'open', label: 'Open requests', count: queue?.open.length ?? 0 },
-          { value: 'completed', label: 'Completed requests', count: queue?.completed.length ?? 0 },
+          { value: 'open', label: copy.openTab, count: queue?.open.length ?? 0 },
+          { value: 'completed', label: 'Completed', count: queue?.completed.length ?? 0 },
           ...[
             {
               value: 'pricing',
@@ -291,12 +302,12 @@ const ServiceQueue = ({ station }: { station: Station }) => {
               ).length,
             },
           ],
+          { value: 'catalogue', label: 'Catalogue' },
         ]}
       />
       {tab === 'pricing' ? (
-        <p className="text-sm">
-          These clinical requests remain pending financial review, including completed care.
-          Reviewing a bill does not sign clinical care or establish payment.
+        <p className="text-sm text-ink-soft">
+          Waiting for a price or billing decision.
           {context.permissions.some((p) =>
             ['fee_item:manage', 'payment:receive', 'payment:waive'].includes(p),
           ) ? (
@@ -311,10 +322,10 @@ const ServiceQueue = ({ station }: { station: Station }) => {
       ) : (
         <>
           <div>
-            <label htmlFor="request-search" className="mb-2 block text-sm font-bold">
+            <label htmlFor="request-search" className="sr-only">
               Search
             </label>
-            <div className="flex min-h-[52px] items-center gap-3 rounded-field border border-outline px-4">
+            <div className="flex items-center gap-3 rounded-field border border-outline bg-surface-raised px-3">
               <Icon name="search" className="h-5 w-5 shrink-0 text-ink-soft" />
               <input
                 id="request-search"

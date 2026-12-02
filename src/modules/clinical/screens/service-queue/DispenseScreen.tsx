@@ -12,7 +12,7 @@ import {
 } from '@/modules/clinical/encounter';
 import { PatientChartAccess } from '@/modules/front-desk/patients';
 import { usePatient } from '@/modules/front-desk/search';
-import { Button, Tag, useToast } from '@/ui';
+import { ActionBar, Button, SaveStatus, Tag, useToast } from '@/ui';
 import { pharmacySupported } from '@/data/pharmacySupport';
 import { QuantityDispense } from '@/modules/clinical/pharmacy';
 
@@ -156,12 +156,11 @@ const Dispense = () => {
               {error}
             </p>
           ) : null}
-          <p className="rounded-field bg-amber-bg p-3 text-sm text-amber-text">
-            Draft on this device · not signed
-          </p>
-          <Button disabled={saving} onClick={review}>
-            Review &amp; sign {STEP_DEFS.dispense.short.toLowerCase()}
-          </Button>
+          <ActionBar note={<SaveStatus state="draft-saved" />}>
+            <Button fullWidth={false} disabled={saving} onClick={review}>
+              Review &amp; sign {STEP_DEFS.dispense.short.toLowerCase()}
+            </Button>
+          </ActionBar>
         </>
       );
     }
@@ -174,8 +173,8 @@ const Dispense = () => {
   };
 
   return (
-    <div className="min-h-screen space-y-6 bg-white px-4 pb-8 pt-4 md:px-8">
-      <RequestHeader patient={patient.data} back={{ to: QUEUE, label: 'Back to Pharmacy' }}>
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 pb-8 pt-5 md:px-7 md:pt-7">
+      <RequestHeader patient={patient.data} back={{ to: QUEUE, label: 'Pharmacy' }}>
         {done ? <Tag tone="green">Dispensed</Tag> : <Tag tone="amber">To dispense</Tag>}
       </RequestHeader>
       {prescribedBy ? (
@@ -184,7 +183,7 @@ const Dispense = () => {
         </p>
       ) : null}
       <section aria-labelledby="dispense-heading" className="space-y-4">
-        <h2 id="dispense-heading" className="text-xl font-extrabold">
+        <h2 id="dispense-heading" className="text-section-title">
           {done ? 'Dispensed' : 'Dispense medication'}
         </h2>
         {renderDispenseActions()}

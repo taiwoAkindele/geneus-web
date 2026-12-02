@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { patientAge, patientSexLabel, type Patient } from '@shared';
+import { PatientBanner } from '@/ui';
 import { AllergyAlert } from '@/modules/clinical/clinical/AllergyAlert';
 
 /**
- * The patient a Laboratory or Pharmacy request is for: who they are, the sex and
- * age that decide a result's normal range, and their allergies. Then the way back.
+ * The patient a Laboratory or Pharmacy request is for: the way back to the
+ * queue, who they are, the sex and age that decide a result's normal range, and
+ * their allergies. `children` is the request's status, shown beside the name.
  */
 export const RequestHeader = ({
   patient,
@@ -13,28 +15,31 @@ export const RequestHeader = ({
   children,
 }: {
   patient: Patient;
+  /** The queue this request was opened from, named as it is in the menu (e.g. "Laboratory"). */
   back: { to: string; label: string };
   children?: ReactNode;
 }) => {
   const age = patientAge(patient);
 
   return (
-    <header className="space-y-3 border-b border-outline-soft pb-4">
-      <Link to={back.to} className="inline-flex min-h-[44px] items-center font-bold text-brand">
-        {back.label}
-      </Link>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold">{patient.fullName}</h1>
-          <p className="mt-1 text-sm text-ink-soft">
-            <span className="break-all font-mono">{patient.patientId}</span> ·{' '}
-            {patientSexLabel(patient.sex)} ·{' '}
-            {age === undefined ? 'Age not recorded' : `${age} years`}
-          </p>
-        </div>
-        {children}
-      </div>
-      <AllergyAlert patientId={patient.patientId} />
+    <header>
+      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-ink-muted">
+        <Link to={back.to} className="hover:text-ink hover:underline">
+          {back.label}
+        </Link>
+        <span aria-hidden="true"> / </span>
+        <span aria-current="page">{patient.fullName}</span>
+      </nav>
+      <PatientBanner
+        nameAs="h1"
+        name={patient.fullName}
+        patientId={patient.patientId}
+        age={age === undefined ? 'Age not recorded' : `${age} years`}
+        sex={patientSexLabel(patient.sex)}
+        provisional={patient.identityStatus === 'provisional'}
+        alerts={<AllergyAlert patientId={patient.patientId} />}
+        action={children}
+      />
     </header>
   );
 };

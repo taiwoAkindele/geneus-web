@@ -5,7 +5,7 @@ import {
   clinicalDocumentAccess,
 } from '@shared';
 import type { IconName } from '@/ui';
-import { navigationFor } from './navigation';
+import { navigationFor, REFERRALS_AVAILABLE } from './navigation';
 import { insuranceBillingWork, insuranceSupported } from '@/data/insuranceSupport';
 import { settingsTabsFor } from './settings/settingsTabs';
 
@@ -191,7 +191,7 @@ export const workspacesFor = (context: WorkspaceContext): Workspace[] => {
               ),
             ]
           : []),
-        ...(consultation
+        ...(consultation && REFERRALS_AVAILABLE
           ? [
               link(
                 'referrals',
@@ -407,7 +407,7 @@ export const workspacesFor = (context: WorkspaceContext): Workspace[] => {
 /** Shared patient and staff pages retain the relevant, permitted workspace. */
 export const workspaceForLocation = (
   pathname: string,
-  _search: string,
+  search: string,
   available: readonly Workspace[],
   preferred?: WorkspaceId,
 ): Workspace | undefined => {
@@ -422,6 +422,17 @@ export const workspaceForLocation = (
   }
 
   if (pathname.startsWith('/patients')) {
+    // A chart opened from a module's own patient list belongs to that module.
+    const from = new URLSearchParams(search).get('from') ?? '';
+
+    if (from.startsWith('/clinical/')) {
+      return find('clinical');
+    }
+
+    if (from.startsWith('/frontdesk/')) {
+      return find('front-desk');
+    }
+
     return find(preferred === 'finance' || preferred === 'clinical' ? preferred : 'front-desk');
   }
 

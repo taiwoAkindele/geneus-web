@@ -49,7 +49,15 @@ type Props<T> = {
    * renders and reports page and sort changes.
    */
   total?: number;
+  /**
+   * Opens a row when it is clicked anywhere outside its own controls. Keep a
+   * real button or link in the row's first cell for the same action, so the
+   * row also opens from the keyboard.
+   */
+  onRowOpen?: (row: T) => void;
 };
+
+const INTERACTIVE = 'a, button, input, select, textarea, label, [role="menu"], [role="menuitem"]';
 
 /** A single sortable, paginated table; columns may hide secondary details on phones. */
 export const DataTable = <T,>({
@@ -66,7 +74,16 @@ export const DataTable = <T,>({
   centerRows = false,
   singleLine = false,
   total,
+  onRowOpen,
 }: Props<T>) => {
+  const openRow = (row: T, target: EventTarget) => {
+    if (!onRowOpen || (target instanceof Element && target.closest(INTERACTIVE))) {
+      return;
+    }
+
+    onRowOpen(row);
+  };
+
   const paged = total !== undefined;
   const [storedSort, setStoredSort] = useState<{ key: string; descending: boolean }>();
   const sort = controlledSort ?? storedSort;
@@ -110,19 +127,19 @@ export const DataTable = <T,>({
     <div className="overflow-x-auto rounded-card border border-outline-soft bg-surface-raised">
       <table className="w-full border-collapse text-left text-sm">
         <caption className="sr-only">{caption}</caption>
-        <thead className="border-b border-outline bg-surface-container text-[12px] text-ink-soft">
+        <thead className="border-b border-outline-soft bg-surface-container text-[13px] text-ink-soft">
           <tr>
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
-                className={`px-3 py-2 font-bold md:px-4 ${singleLine ? 'whitespace-nowrap' : ''} ${column.align === 'right' ? 'text-right' : ''} ${column.className ?? ''}`}
+                className={`px-3 py-2 font-medium md:px-4 ${singleLine ? 'whitespace-nowrap' : ''} ${column.align === 'right' ? 'text-right' : ''} ${column.className ?? ''}`}
                 aria-sort={column.sortValue ? ariaSortFor(column.key, sort) : undefined}
               >
                 {column.sortValue ? (
                   <button
                     type="button"
-                    className={`inline-flex min-h-[44px] items-center gap-2 text-left ${uniformHeaders ? 'text-[12px] font-bold' : ''}`}
+                    className={`inline-flex min-h-[44px] items-center gap-2 text-left ${uniformHeaders ? 'text-[13px] font-medium' : ''}`}
                     onClick={() => {
                       const next = {
                         key: column.key,
@@ -154,11 +171,12 @@ export const DataTable = <T,>({
             <tr
               key={rowKey(row)}
               aria-selected={selectedKey === undefined ? undefined : rowKey(row) === selectedKey}
-              className={
+              onClick={onRowOpen ? (event) => openRow(row, event.target) : undefined}
+              className={`${
                 rowKey(row) === selectedKey
                   ? 'bg-brand-wash'
                   : 'hover:bg-surface focus-within:bg-brand-wash'
-              }
+              } ${onRowOpen ? 'cursor-pointer' : ''}`}
             >
               {columns.map((column) => (
                 <td

@@ -288,9 +288,21 @@ describe('module workspaces', () => {
       'admissions',
       'laboratory',
       'pharmacy',
-      'referrals',
       'documents',
     ]);
+
+    // A chart opened from a module's own patient list belongs to that module.
+    expect(
+      workspaceForLocation('/patients/profile', '?from=%2Fclinical%2Fpatients', available)?.id,
+    ).toBe('clinical');
+    expect(
+      workspaceForLocation(
+        '/patients/profile',
+        '?from=%2Ffrontdesk%2Fpatients',
+        available,
+        'clinical',
+      )?.id,
+    ).toBe('front-desk');
 
     expect(activeWorkspaceLink(finance, '/billing', '?tab=transfers')).toBe('transfers');
     // Module settings pages keep their module's page selected.

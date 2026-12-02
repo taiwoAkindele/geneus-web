@@ -5,6 +5,9 @@ import type { IconName } from '@/ui';
 /** Handoffs & unit queue is hidden until a facility needs it; /units still opens by address. */
 export const UNIT_QUEUE_VISIBLE = false;
 
+/** Cross-facility referral tracking is not built yet; /referrals/track still opens by address. */
+export const REFERRALS_AVAILABLE = false;
+
 export type NavItem = {
   key: string;
   label: string;

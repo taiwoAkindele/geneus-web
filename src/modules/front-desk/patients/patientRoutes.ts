@@ -24,7 +24,7 @@ export const isPatientListReturn = (from: string | null | undefined): from is st
   );
 
 export const PATIENT_TABS = {
-  now: 'Now',
+  now: 'Overview',
   history: 'History',
   clinical: 'Clinical record',
   details: 'Details',

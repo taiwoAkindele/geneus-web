@@ -25,6 +25,15 @@ type Props = {
   visit?: string;
   /** Formatted outstanding balance. Pass it only to roles allowed to see money. */
   balance?: string;
+  /**
+   * The project's own alert pieces (e.g. AllergyAlert) in place of the plain
+   * allergy chip, when a screen has richer allergy or safety information.
+   */
+  alerts?: ReactNode;
+  /** The screen's main action for this patient, beside the name. */
+  action?: ReactNode;
+  /** Where the patient's name is the page's title, it is the page heading. */
+  nameAs?: 'h1' | 'p';
   /** A provisional identity stays explicit until it is confirmed or linked. */
   provisional?: boolean;
   className?: string;
@@ -82,11 +91,27 @@ export const PatientBanner = ({
   allergies,
   visit,
   balance,
+  alerts,
+  action,
+  nameAs = 'p',
   provisional = false,
   className = '',
 }: Props) => {
   const demographics = [age, sex].filter(Boolean).join(' · ');
-  const hasFooter = Boolean(allergies || visit);
+  const hasFooter = Boolean(alerts || allergies || visit);
+  const Name = nameAs;
+
+  const renderAlerts = () => {
+    if (alerts) {
+      return <div className="min-w-0">{alerts}</div>;
+    }
+
+    if (allergies) {
+      return <AllergyChip allergies={allergies} />;
+    }
+
+    return <span />;
+  };
 
   return (
     <section
@@ -100,7 +125,7 @@ export const PatientBanner = ({
           </Avatar>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="break-words text-section-title text-ink">{name}</p>
+              <Name className="break-words text-section-title text-ink">{name}</Name>
               {provisional ? (
                 <span className="inline-flex rounded bg-amber-bg px-2 py-0.5 text-xs font-semibold text-amber-text">
                   Provisional identity
@@ -125,17 +150,22 @@ export const PatientBanner = ({
           </div>
         </div>
 
-        {balance ? (
-          <div className="sm:text-right">
-            <div className="text-sm text-ink-soft">Outstanding balance</div>
-            <div className="font-mono text-lg font-semibold text-ink">{balance}</div>
+        {balance || action ? (
+          <div className="flex flex-wrap items-center gap-4 sm:justify-end sm:text-right">
+            {balance ? (
+              <div>
+                <div className="text-sm text-ink-soft">Outstanding balance</div>
+                <div className="font-mono text-lg font-semibold text-ink">{balance}</div>
+              </div>
+            ) : null}
+            {action}
           </div>
         ) : null}
       </div>
 
       {hasFooter ? (
         <div className="mt-3 flex flex-col gap-2 border-t border-outline-soft pt-3 sm:flex-row sm:items-center sm:justify-between">
-          {allergies ? <AllergyChip allergies={allergies} /> : <span />}
+          {renderAlerts()}
           {visit ? <span className="text-sm text-ink-soft">{visit}</span> : null}
         </div>
       ) : null}

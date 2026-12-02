@@ -22,7 +22,16 @@ import {
 } from '@shared';
 import { amendEntry } from '@/data/repos/encounters';
 import { useAuthorizationContext, useSession } from '@/session';
-import { Button, SelectField, Sheet, SheetCancelButton, TextAreaField, useToast } from '@/ui';
+import {
+  Button,
+  SelectField,
+  Sheet,
+  SheetCancelButton,
+  StateMessage,
+  Tag,
+  TextAreaField,
+  useToast,
+} from '@/ui';
 import { PublishedLabReport, effectiveLabReport } from '@/modules/clinical/resultTemplates';
 
 const CARE_PREFIXES: Record<string, string> = {
@@ -31,7 +40,7 @@ const CARE_PREFIXES: Record<string, string> = {
 };
 
 const GROUPS: Record<string, { label: string; steps?: string[] }> = {
-  summary: { label: 'Summary' },
+  summary: { label: 'All' },
   vitals: { label: 'Vitals', steps: ['vitals'] },
   consultation: { label: 'Consultation', steps: ['complaint'] },
   investigations: {
@@ -102,22 +111,18 @@ export const VisitRecord = ({
     staffNames,
   });
 
-  const stepOrder = [
-    'vitals',
-    'complaint',
-    'lab_order',
-    'lab_results',
-    'diagnosis',
-    'injection',
-    'dispense',
-    'admission',
-    'follow_up',
-  ];
+  // The visit reads in the order its entries were signed, earliest first; entries signed in
+  // the same moment fall back to the order of the visit's steps.
+  const stepRank = (step: string) => {
+    const rank = Object.keys(STEP_DEFS).indexOf(step);
+
+    return rank < 0 ? Number.MAX_SAFE_INTEGER : rank;
+  };
 
   const saved = effectiveEncounterEntries(entries).sort(
     (a, b) =>
-      stepOrder.indexOf(a.step) - stepOrder.indexOf(b.step) ||
       a.createdOn.localeCompare(b.createdOn) ||
+      stepRank(a.step) - stepRank(b.step) ||
       a.id.localeCompare(b.id),
   );
 
@@ -211,12 +216,12 @@ export const VisitRecord = ({
     return (
       <section
         key={entry.id}
-        className="mb-3 break-inside-avoid overflow-hidden rounded-field border border-outline-soft px-4 pb-3"
+        className="break-inside-avoid rounded-card border border-outline-soft bg-surface-raised p-4 md:px-5"
       >
-        <div className="-mx-4 flex flex-wrap justify-between gap-2 border-b border-outline-soft bg-brand-wash px-4 py-3">
-          <h3 className="text-lg font-bold">{STEP_DEFS[entry.step as StepKey]?.title}</h3>
-          <p className="text-xs text-ink-soft">
-            Signed by {author(entry)} · {visitDate(entry.createdOn)}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h3 className="text-card-title">{STEP_DEFS[entry.step as StepKey]?.title}</h3>
+          <p className="text-xs text-ink-muted">
+            {visitDate(entry.createdOn)} · {author(entry)}
           </p>
         </div>
         {entry.step === 'lab_results' && original && effectiveLabReport(original, entries) ? (
@@ -279,18 +284,15 @@ export const VisitRecord = ({
               </details>
             ) : null}
           </div>
-        ) : (
-          <p className="mt-3 text-xs text-ink-soft">Amendments: none</p>
-        )}
+        ) : null}
         {interactive && canRecord ? (
-          <Button
-            variant="ghost"
-            fullWidth={false}
-            className="mt-1 min-h-[36px] px-0 py-2 text-sm"
+          <button
+            type="button"
+            className="mt-3 min-h-0 text-sm font-semibold text-brand hover:underline"
             onClick={() => addAmendment(entry)}
           >
             Add amendment
-          </Button>
+          </button>
         ) : null}
       </section>
     );
@@ -299,70 +301,60 @@ export const VisitRecord = ({
   const renderVisitEntries = () => {
     if (selectedGroup === 'summary') {
       return (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
-          <div>
-            {saved
-              .filter((entry) => ['vitals', 'complaint', 'diagnosis'].includes(entry.step))
-              .map((entry) => entryBody(entry, true))}
-            {!saved.some((entry) => ['vitals', 'complaint', 'diagnosis'].includes(entry.step)) ? (
-              <p className="text-sm text-ink-soft">
-                Vitals, consultation and diagnosis have not been recorded.
-              </p>
-            ) : null}
-          </div>
-          <aside aria-label="Visit investigations, treatment and follow-up">
-            {saved
-              .filter((entry) => !['vitals', 'complaint', 'diagnosis'].includes(entry.step))
-              .map((entry) => entryBody(entry, true))}
-            {!saved.some((entry) => ['lab_order', 'lab_results'].includes(entry.step)) ? (
-              <section className="border-t border-outline-soft py-4">
-                <h3 className="font-bold">Investigations</h3>
-                <p className="mt-2 text-sm text-ink-soft">
-                  No investigations recorded for this visit.
-                </p>
-              </section>
-            ) : null}
-            <section className="border-t border-outline-soft py-4">
-              <h3 className="font-bold">Visit activity</h3>
-              <ol className="mt-3 space-y-3">
-                {state.audit.slice(-5).map((activity, index) => (
-                  <li key={index} className="text-sm">
-                    <b>{activity.action}</b>
-                    <p className="text-xs text-ink-soft">
-                      {activity.actor} · {activity.date} {activity.time}
-                    </p>
-                  </li>
-                ))}
-              </ol>
-              <Button variant="ghost" fullWidth={false} onClick={() => showPanel('activity')}>
-                View full activity log
-              </Button>
+        <div className="space-y-3">
+          {saved.length ? (
+            saved.map((entry) => entryBody(entry, true))
+          ) : (
+            <StateMessage kind="empty" title="No signed entries in this visit" />
+          )}
+          {state.audit.length ? (
+            <section aria-label="Visit activity" className="px-1 pt-2 text-sm text-ink-soft">
+              <span className="font-semibold text-ink">Activity</span> ·{' '}
+              {state.audit
+                .slice(-3)
+                .map((activity) => `${activity.action} ${activity.time}`)
+                .join(' · ')}{' '}
+              ·{' '}
+              <button
+                type="button"
+                className="min-h-0 font-semibold text-brand hover:underline"
+                onClick={() => showPanel('activity')}
+              >
+                Full log
+              </button>
             </section>
-          </aside>
+          ) : null}
         </div>
       );
     }
 
     if (visible.length) {
-      return visible.map((entry) => entryBody(entry, true));
+      return <div className="space-y-3">{visible.map((entry) => entryBody(entry, true))}</div>;
     }
 
-    return <p className="text-sm text-ink-soft">No signed entries recorded in this section.</p>;
+    return <StateMessage kind="empty" title="Nothing signed in this section" />;
   };
 
   return (
     <section className="space-y-5" aria-label="Saved visit">
-      <button type="button" className="min-h-[44px] font-bold text-brand" onClick={onBack}>
-        Back to visits
-      </button>
+      <nav aria-label="Visit breadcrumb" className="text-sm text-ink-muted">
+        <button type="button" className="min-h-0 hover:text-ink hover:underline" onClick={onBack}>
+          Visits
+        </button>
+        <span aria-hidden="true"> / </span>
+        <span aria-current="page">{visitDate(encounter.openedOn)}</span>
+      </nav>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold">Visit · {visitDate(encounter.openedOn)}</h2>
-          <p className="mt-2 font-semibold">
-            {card.title} · {visitStatusLabel(card.status)}
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-section-title">{card.title}</h2>
+            <Tag tone={card.status === 'Open' ? 'amber' : 'green'}>
+              {visitStatusLabel(card.status)}
+            </Tag>
+          </div>
           <p className="mt-1 text-sm text-ink-soft">
-            Saved entries · reading view
+            {visitDate(encounter.openedOn)} · {saved.length}{' '}
+            {saved.length === 1 ? 'entry' : 'entries'}
             {encounter.patientId !== patient.patientId
               ? ` · Recorded under linked ID ${encounter.patientId}`
               : ''}
@@ -377,17 +369,16 @@ export const VisitRecord = ({
             </Button>
           ) : null}
           <Button variant="outlined" fullWidth={false} onClick={() => showPanel('print')}>
-            Print visit summary
-          </Button>
-          <Button variant="outlined" fullWidth={false} onClick={() => showPanel('activity')}>
-            View activity log
+            Print
           </Button>
         </div>
       </div>
       {conflictingCorrections(entries).length ? (
-        <p role="alert" className="rounded-field bg-amber-bg p-4 text-sm text-amber-text">
-          Competing corrections need reconciliation. Review all amendments and Sync &amp; device
-          before relying on the corrected values.
+        <p
+          role="alert"
+          className="rounded-card bg-amber-bg px-4 py-3 text-sm font-semibold text-amber-text"
+        >
+          Two corrections disagree. Check the amendments before relying on these values.
         </p>
       ) : null}
       <nav
@@ -399,7 +390,7 @@ export const VisitRecord = ({
             key={key}
             type="button"
             aria-current={selectedGroup === key ? 'page' : undefined}
-            className={`min-h-[48px] shrink-0 border-b-2 px-3 text-sm font-bold ${selectedGroup === key ? 'border-brand text-brand' : 'border-transparent text-ink-soft'}`}
+            className={`min-h-[44px] shrink-0 border-b-2 px-2 text-sm ${selectedGroup === key ? 'border-brand font-semibold text-ink' : 'border-transparent text-ink-soft hover:text-ink'}`}
             onClick={() =>
               setParams(
                 (current) => {
@@ -422,10 +413,6 @@ export const VisitRecord = ({
           View follow-up appointments
         </Button>
       ) : null}
-      <p className="border-t border-outline-soft pt-4 text-sm text-ink-soft">
-        Signed originals are retained. Corrections are added as amendments. Device sync status does
-        not by itself confirm server acceptance of this particular entry.
-      </p>
       {panel === 'activity' ? (
         <Sheet title="Visit activity log" placement="side" onClose={() => showPanel()}>
           <ol className="space-y-4">
@@ -441,9 +428,6 @@ export const VisitRecord = ({
               </li>
             ))}
           </ol>
-          <p className="mt-5 text-sm text-ink-soft">
-            This is the saved-entry and amendment history for this visit.
-          </p>
         </Sheet>
       ) : null}
       {panel === 'print' ? (

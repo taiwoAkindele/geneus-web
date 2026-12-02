@@ -8,7 +8,16 @@ import {
   type InpatientAction,
   type BedState,
 } from '@shared';
-import { Button, SectionTabs, SelectField, Sheet, Tag, TextField } from '@/ui';
+import {
+  Button,
+  PageHeader,
+  SectionTabs,
+  SelectField,
+  Sheet,
+  StateMessage,
+  Tag,
+  TextField,
+} from '@/ui';
 import {
   WardTable,
   useInpatient,
@@ -203,28 +212,24 @@ export const InpatientScreen = () => {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 md:px-8">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-extrabold">Wards &amp; admissions</h1>
-          <p className="mt-1 text-ink-soft">
-            Receive admission requests and manage the patient’s hospital stay.
-          </p>
-        </div>
-      </header>
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 py-5 md:px-7 md:py-7">
+      <PageHeader title="Wards & admissions" className="mb-0" />
       {!supported ? (
-        <div role="status" className="rounded-field bg-amber-bg p-4 text-amber-text">
-          Connect once to confirm server support before recording admissions.{' '}
+        <div role="status" className="rounded-card bg-amber-bg px-4 py-3 text-sm text-amber-text">
+          Connect once before recording admissions.{' '}
           <Button variant="ghost" fullWidth={false} onClick={query.reload}>
             Check again
           </Button>
         </div>
       ) : null}
       {data.rejected.size ? (
-        <div role="alert" className="rounded-field bg-amber-bg p-4 text-amber-text">
-          Some ward changes were refused during sync and do not establish a stay or bed allocation.{' '}
-          <Link to="/sync" className="font-bold underline">
-            Review refused changes
+        <div
+          role="alert"
+          className="rounded-card bg-amber-bg px-4 py-3 text-sm font-semibold text-amber-text"
+        >
+          Some ward changes were not accepted by the server.{' '}
+          <Link to="/sync" className="underline">
+            Review them
           </Link>
         </div>
       ) : null}
@@ -246,7 +251,7 @@ export const InpatientScreen = () => {
         ]}
       />
       {tab !== 'beds' ? (
-        <div className="flex flex-wrap items-end gap-4">
+        <div className="grid items-end gap-3 md:grid-cols-[1fr_220px]">
           <TextField
             label="Search patients"
             type="search"
@@ -318,10 +323,10 @@ export const InpatientScreen = () => {
         />
       ) : null}
       {tab === 'requests' && !requests.length ? (
-        <p className="rounded-field border border-dashed border-outline p-6">
-          No admission requests match this view. Signed admission requests appear here after
-          consultation.
-        </p>
+        <StateMessage
+          kind={search ? 'no-results' : 'empty'}
+          title={search ? 'No admission requests match' : 'No admission requests'}
+        />
       ) : null}
       {tab === 'inpatients' && stays.length ? (
         <WardTable
@@ -409,9 +414,10 @@ export const InpatientScreen = () => {
         />
       ) : null}
       {tab === 'inpatients' && !stays.length ? (
-        <p className="rounded-field border border-dashed border-outline p-6">
-          No inpatient stays match this view.
-        </p>
+        <StateMessage
+          kind={search ? 'no-results' : 'empty'}
+          title={search ? 'No inpatients match' : 'No inpatients'}
+        />
       ) : null}
       {tab === 'beds' && beds.length ? (
         <ul aria-label="Beds by ward" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -503,21 +509,22 @@ export const InpatientScreen = () => {
         />
       ) : null}
       {tab === 'beds' && !beds.length ? (
-        <p className="rounded-field border border-dashed border-outline p-6">
-          No beds are configured.{' '}
-          {context.permissions.includes('location:manage') ? (
-            <Link to="/facility?view=locations" className="font-bold text-brand underline">
-              Set up wards and beds
-            </Link>
-          ) : (
-            'Ask the facility administrator to configure wards and beds.'
-          )}
-        </p>
+        <StateMessage
+          kind="empty"
+          title="No beds set up"
+          action={
+            context.permissions.includes('location:manage') ? (
+              <Link to="/facility?view=locations" className="font-semibold text-brand underline">
+                Set up wards and beds
+              </Link>
+            ) : undefined
+          }
+        >
+          {context.permissions.includes('location:manage')
+            ? undefined
+            : 'Ask the facility administrator to set up wards and beds.'}
+        </StateMessage>
       ) : null}
-      <p className="text-sm text-ink-soft">
-        Reserved beds are not occupied until arrival is recorded. Ready for discharge stays
-        inpatient until actual departure. Offline changes remain subject to server conflict checks.
-      </p>
       {task ? (
         <AdmissionActionSheet
           key={`${task.action}:${task.admission?.id ?? task.request?.id}`}

@@ -30,7 +30,7 @@ import {
   useLabSetup,
   type LabSubmission,
 } from '@/modules/clinical/resultTemplates';
-import { Button, Tag, useToast } from '@/ui';
+import { ActionBar, Button, SaveStatus, Tag, useToast } from '@/ui';
 
 const QUEUE = '/laboratory';
 
@@ -271,7 +271,7 @@ const LabRequest = () => {
     if (pending.length && canRecord && data) {
       return (
         <section aria-labelledby="results-heading" className="space-y-4">
-          <h2 id="results-heading" className="text-xl font-extrabold">
+          <h2 id="results-heading" className="text-section-title">
             Enter results
           </h2>
           <LabResultsForm
@@ -288,12 +288,7 @@ const LabRequest = () => {
               {error}
             </p>
           ) : null}
-          {first ? (
-            <p className="rounded-field bg-amber-bg p-3 text-sm text-amber-text">
-              Draft on this device · not published
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
+          <ActionBar note={first ? <SaveStatus state="draft-saved" /> : undefined}>
             <Button
               variant="outlined"
               fullWidth={false}
@@ -303,9 +298,9 @@ const LabRequest = () => {
               Save draft and return
             </Button>
             <Button fullWidth={false} disabled={saving} onClick={previewResults}>
-              Preview report
+              Review results
             </Button>
-          </div>
+          </ActionBar>
         </section>
       );
     }
@@ -322,8 +317,8 @@ const LabRequest = () => {
   };
 
   return (
-    <div className="min-h-screen space-y-6 bg-white px-4 pb-8 pt-4 md:px-8">
-      <RequestHeader patient={record} back={{ to: backToLaboratory, label: 'Back to Laboratory' }}>
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 pb-8 pt-5 md:px-7 md:pt-7">
+      <RequestHeader patient={record} back={{ to: backToLaboratory, label: 'Laboratory' }}>
         {pending.length ? (
           <Tag tone="amber">
             {pending.length === order.tests.length
@@ -337,9 +332,9 @@ const LabRequest = () => {
 
       <section
         aria-labelledby="request-heading"
-        className="space-y-3 rounded-card border border-outline-soft p-4 sm:p-5"
+        className="space-y-3 rounded-card border border-outline-soft bg-surface-raised p-4 sm:p-5"
       >
-        <h2 id="request-heading" className="text-lg font-extrabold">
+        <h2 id="request-heading" className="text-card-title">
           Request
         </h2>
         <ul className="flex flex-wrap gap-2">
@@ -392,7 +387,7 @@ const LabRequest = () => {
 
       {results.length ? (
         <section aria-labelledby="published-heading" className="space-y-4">
-          <h2 id="published-heading" className="text-xl font-extrabold">
+          <h2 id="published-heading" className="text-section-title">
             Published results
           </h2>
           {results.map((entry) => (
@@ -410,12 +405,7 @@ const LabRequest = () => {
                 </dl>
               )}
               {canRecord ? (
-                <Button
-                  variant="outlined"
-                  fullWidth={false}
-                  className="px-3 text-sm"
-                  onClick={() => setCorrecting(entry)}
-                >
+                <Button variant="ghost" fullWidth={false} onClick={() => setCorrecting(entry)}>
                   Correct a result
                 </Button>
               ) : null}

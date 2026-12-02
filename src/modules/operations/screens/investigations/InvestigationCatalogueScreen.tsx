@@ -28,14 +28,15 @@ import {
   Button,
   DataTable,
   Icon,
-  SelectField,
   SelectAllCheckbox,
+  SelectField,
   Sheet,
   SheetCancelButton,
+  StateMessage,
   Tag,
   TextField,
-  useToast,
   type TableColumn,
+  useToast,
 } from '@/ui';
 import { formatMoney } from '@/lib/money';
 
@@ -588,6 +589,7 @@ export const InvestigationCatalogueScreen = () => {
 
   const addActions = [
     { label: 'Choose from standard tests', onSelect: () => setPanel('standard') },
+    { label: 'Bulk upload', onSelect: () => setPanel('upload') },
   ];
 
   const renderTests = () => {
@@ -623,11 +625,7 @@ export const InvestigationCatalogueScreen = () => {
       );
     }
 
-    return (
-      <p className="rounded-field border border-dashed border-outline p-6">
-        No tests match this search.
-      </p>
-    );
+    return <StateMessage kind="no-results" title="No tests match this search" />;
   };
 
   const renderPanel = () => {
@@ -655,48 +653,40 @@ export const InvestigationCatalogueScreen = () => {
   };
 
   return (
-    <div className="min-h-screen space-y-5 bg-white px-4 py-5 md:px-8">
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 py-5 md:px-7 md:py-7">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-[28px] font-extrabold">Test catalogue</h1>
-        <div className="flex flex-wrap gap-2">
-          {canManage ? (
-            <>
-              <Button fullWidth={false} onClick={() => setPanel('single')}>
-                Add test
-              </Button>
-              <Button variant="outlined" fullWidth={false} onClick={() => setPanel('upload')}>
-                Bulk upload
-              </Button>
-              <ActionMenu label="Standard tests" title="Standard tests" actions={addActions} />
-            </>
-          ) : null}
-        </div>
+        <h1 className="text-page-title">Test catalogue</h1>
+        {canManage ? (
+          <div className="flex flex-wrap gap-2">
+            <ActionMenu label="More ways to add" title="Add tests" actions={addActions} />
+            <Button fullWidth={false} onClick={() => setPanel('single')}>
+              Add test
+            </Button>
+          </div>
+        ) : null}
       </header>
       {empty ? (
-        <section
-          aria-label="No tests yet"
-          className="flex flex-col items-center gap-3 rounded-card border border-dashed border-outline px-6 py-10 text-center"
+        <StateMessage
+          kind="empty"
+          title="No lab tests yet"
+          action={
+            canManage ? (
+              <Button fullWidth={false} onClick={() => setPanel('standard')}>
+                Add standard tests
+              </Button>
+            ) : undefined
+          }
         >
-          <h2 className="text-xl font-extrabold">This facility has no lab tests yet</h2>
-          <p className="max-w-xl text-ink-soft">
-            Start with standard tests used in most facilities, with specimens and other names
-            already filled in. Prices are configured in Billing. Clinical definitions and templates
-            remain separate.
-          </p>
-          {!canManage ? (
-            <p className="text-sm">
-              Ask a facility administrator to add the tests this facility performs.
-            </p>
-          ) : null}
-        </section>
+          {canManage ? undefined : 'Ask a facility administrator to add the tests you perform.'}
+        </StateMessage>
       ) : (
         <>
           <div className="grid items-end gap-3 md:grid-cols-[1fr_230px]">
             <div>
-              <label htmlFor="test-search" className="mb-2 block text-sm font-bold">
+              <label htmlFor="test-search" className="sr-only">
                 Search tests
               </label>
-              <div className="flex min-h-[52px] items-center gap-3 rounded-field border border-outline px-4">
+              <div className="flex items-center gap-3 rounded-field border border-outline bg-surface-raised px-3">
                 <Icon name="search" className="h-5 w-5 shrink-0 text-ink-soft" />
                 <input
                   id="test-search"

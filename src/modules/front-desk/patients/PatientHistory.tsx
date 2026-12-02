@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { ClinicalKind, Patient } from '@shared';
-import { ChoiceChip } from '@/ui';
+import type { Patient } from '@shared';
+import { ChoiceChip, StateMessage } from '@/ui';
 import { calendarDate } from '@/lib/calendarDate';
 import type { PatientClinicalRecord } from '@/data/repos/clinical';
 import { type BookedAppointment } from '@/modules/front-desk/appointments/types';
@@ -8,9 +8,7 @@ import { type EncounterSummary, VisitTable, type VisitAction } from '@/modules/c
 import { PatientDocuments } from '@/modules/clinical/documents/PatientDocuments';
 import { ClinicalDocumentsAccess } from '@/modules/clinical/documents/ClinicalDocumentsAccess';
 import { WardCareWorkspace } from '@/modules/clinical/inpatient';
-import { MedicalChart } from './MedicalChart';
 import { PatientAppointments } from './PatientAppointments';
-import { PatientIdentityPanel } from './PatientIdentityPanel';
 import { HISTORY_VIEWS, type HistoryView } from './patientRoutes';
 
 export const HISTORY_PERIODS = { all: 'All dates', today: 'Today', '30d': 'Last 30 days' } as const;
@@ -57,13 +55,12 @@ type Props = {
   onStartAppointment: (appointment: BookedAppointment) => void;
   onVisit: (id: string, continueVisit?: boolean) => void;
   onVisitAction: (visit: EncounterSummary, action: VisitAction) => void;
-  onClinical: (kind: ClinicalKind) => void;
 };
 
 /**
- * Everything that has happened to the patient, in one place: visits,
- * appointments, documents and the chart across all visits. The period filter
- * narrows visits and appointments; documents and the chart keep their own order.
+ * Everything that has happened to the patient: visits, hospital stays,
+ * appointments and documents. The period filter narrows visits and
+ * appointments; findings across visits are in Clinical record.
  */
 export const PatientHistory = ({
   view,
@@ -86,7 +83,6 @@ export const PatientHistory = ({
   onStartAppointment,
   onVisit,
   onVisitAction,
-  onClinical,
 }: Props) => {
   const dated = view === 'visits' || view === 'appointments';
   const visits = history.filter((visit) => inPeriod(visit.openedOn, period));
@@ -94,13 +90,8 @@ export const PatientHistory = ({
 
   return (
     <div>
-      <div className="mb-5">
-        <h2 className="text-[26px] font-extrabold">History</h2>
-        <p className="mt-1 text-sm text-ink-soft">
-          Earlier care, bookings and documents for this patient. Saved records on this device.
-        </p>
-      </div>
-      <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+      <h2 className="sr-only">History</h2>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
           {views.map((option) => (
             <ChoiceChip
@@ -133,11 +124,14 @@ export const PatientHistory = ({
           {visits.length ? (
             <VisitTable visits={visits} canRecord={canRecord} onAction={onVisitAction} />
           ) : (
-            <p className="rounded-field border border-dashed border-outline p-6 text-sm text-ink-soft">
-              {history.length
-                ? `No visits in ${HISTORY_PERIODS[period].toLowerCase()}.`
-                : 'No visits recorded for this patient on this device.'}
-            </p>
+            <StateMessage
+              kind={history.length ? 'no-results' : 'empty'}
+              title={
+                history.length
+                  ? `No visits in ${HISTORY_PERIODS[period].toLowerCase()}`
+                  : 'No visits recorded'
+              }
+            />
           )}
         </>
       ) : null}
@@ -162,20 +156,6 @@ export const PatientHistory = ({
           <PatientDocuments patient={patient} encounters={chart?.encounters ?? []} />
         </ClinicalDocumentsAccess>
       ) : null}
-      {view === 'chart' && chart ? (
-        <>
-          <PatientIdentityPanel patientId={patientId} />
-          <MedicalChart
-            data={chart}
-            appointments={appointments}
-            appointmentsUnavailable={appointmentsLoading || Boolean(appointmentsError)}
-            onClinical={onClinical}
-            onVisit={onVisit}
-            onAppointments={() => onView('appointments')}
-          />
-        </>
-      ) : null}
-      {view === 'chart' && !chart ? chartUnavailable : null}
     </div>
   );
 };

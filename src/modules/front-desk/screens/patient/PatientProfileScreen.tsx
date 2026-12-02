@@ -1,5 +1,6 @@
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { PatientProfile, PatientDetails, PatientChartAccess } from '@/modules/front-desk/patients';
+import { UNIT_QUEUE_VISIBLE } from '@/app/navigation';
 
 export type ProfileNavState = { patientId?: string } | null;
 
@@ -12,7 +13,7 @@ export const PatientProfileScreen = () => {
     <PatientDetails key={patientId} patientId={patientId} />
   ) : (
     <PatientChartAccess>
-      <PatientProfile key={patientId} patientId={patientId} />
+      <PatientProfile key={patientId} patientId={patientId} canSendToUnit={UNIT_QUEUE_VISIBLE} />
     </PatientChartAccess>
   );
 };

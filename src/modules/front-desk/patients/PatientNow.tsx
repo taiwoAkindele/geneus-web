@@ -6,7 +6,7 @@ import {
   type ClinicalKind,
   type EncounterEntry,
 } from '@shared';
-import { Button, Tag } from '@/ui';
+import { Button, Icon, StateMessage, Tag } from '@/ui';
 import { calendarDate } from '@/lib/calendarDate';
 import type { PatientClinicalRecord } from '@/data/repos/clinical';
 import { type BookedAppointment } from '@/modules/front-desk/appointments/types';
@@ -39,14 +39,37 @@ const Panel = ({
   action?: ReactNode;
   children: ReactNode;
 }) => (
-  <section className="border-t border-outline-soft py-4">
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <h3 className="text-[17px] font-extrabold">{title}</h3>
+  <section className="rounded-card border border-outline-soft bg-surface-raised p-4 md:p-5">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-card-title">{title}</h3>
       {action}
     </div>
     {children}
   </section>
 );
+
+/** One line of the summary; the whole row opens that part of the record. */
+const SummaryRow = ({
+  label,
+  onOpen,
+  children,
+}: {
+  label: string;
+  onOpen: () => void;
+  children: ReactNode;
+}) => (
+  <button
+    type="button"
+    onClick={onOpen}
+    className="flex min-h-0 w-full items-start gap-4 border-t border-outline-soft px-1 py-3 text-left first:border-t-0 hover:bg-surface-muted"
+  >
+    <span className="w-36 flex-none text-sm text-ink-soft">{label}</span>
+    <span className="min-w-0 flex-1 text-sm">{children}</span>
+    <Icon name="chevron" className="mt-0.5 h-4 w-4 text-ink-muted" />
+  </button>
+);
+
+type Observation = readonly [label: string, value: string | undefined, unit: string];
 
 const TextAction = ({ children, onClick }: { children: ReactNode; onClick: () => void }) => (
   <button
@@ -56,10 +79,6 @@ const TextAction = ({ children, onClick }: { children: ReactNode; onClick: () =>
   >
     {children}
   </button>
-);
-
-const Muted = ({ children }: { children: ReactNode }) => (
-  <p className="text-sm leading-relaxed text-ink-soft">{children}</p>
 );
 
 type Result = {
@@ -138,8 +157,8 @@ export const PatientNow = ({
   if (admission) {
     return (
       <div>
-        <h2 className="sr-only">Now</h2>
-        {admission}
+        <h2 className="sr-only">Overview</h2>
+        {/* The banner names the ward and bed; `admission` only says this is a stay. */}
         <WardCareWorkspace patientId={patientId} />
         {chart ? (
           <Summary
@@ -202,7 +221,7 @@ export const PatientNow = ({
 
   return (
     <div>
-      <h2 className="sr-only">Now</h2>
+      <h2 className="sr-only">Overview</h2>
       {critical.length ? (
         <section
           role="alert"
@@ -233,205 +252,215 @@ export const PatientNow = ({
         </section>
       ) : null}
 
-      {openVisits.length ? (
-        <section aria-label="Visits in progress" className="mb-5 space-y-3">
-          {openVisits.length > 1 ? (
-            <p className="text-sm font-bold text-amber-text">
-              {openVisits.length} visits are open for this patient. Continue the right one.
-            </p>
-          ) : null}
-          {openVisits.map((visit) => (
-            <div
-              key={visit.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-field border border-outline-soft bg-brand-wash p-4"
-            >
-              <div>
-                <p className="font-bold">Visit in progress · {visitDate(visit.openedOn)}</p>
-                <p className="mt-1 text-sm">
-                  {visit.title} · Next: {visit.nextAction}
-                </p>
-              </div>
-              {openVisits.length > 1 ? (
-                <Button
-                  variant="outlined"
-                  fullWidth={false}
-                  onClick={() => onVisit(visit.id, canRecord)}
-                >
-                  {canRecord ? 'Continue this visit' : 'View visit'}
-                </Button>
-              ) : null}
-            </div>
-          ))}
-        </section>
+      {nothingToday && !openVisits.length ? (
+        <StateMessage kind="empty" title="Nothing recorded today" className="mb-4" />
       ) : null}
 
-      <section aria-labelledby="now-today">
-        <h3 id="now-today" className="text-[22px] font-extrabold">
-          Today
-        </h3>
-        <p className="mt-1 text-sm text-ink-soft">
-          {new Date().toLocaleDateString('en-GB', {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-          })}{' '}
-          · results still waiting for review are included
-        </p>
-        {nothingToday ? (
-          <p className="mt-3 rounded-field border border-dashed border-outline p-4 text-sm text-ink-soft">
-            Nothing recorded today yet, and no results are waiting for review.
-          </p>
-        ) : null}
+      <div
+        className={`grid items-start gap-4 ${openVisits.length || pending.length ? 'lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]' : ''}`}
+      >
+        <div className="min-w-0 space-y-4">
+          {latest ? (
+            <Panel
+              title="Latest observations"
+              action={
+                <span className="text-xs text-ink-muted">
+                  {time(latest.recordedOn)} ·{' '}
+                  {chart.staffNames.get(
+                    chart.entries.find((entry) => entry.id === latest.id)?.createdBy ?? '',
+                  ) ?? ''}
+                </span>
+              }
+            >
+              <dl className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
+                {(
+                  [
+                    [
+                      'Temperature',
+                      latest.temperatureC === undefined ? undefined : String(latest.temperatureC),
+                      '°C',
+                    ],
+                    [
+                      'Blood pressure',
+                      latest.systolicMmHg || latest.diastolicMmHg
+                        ? `${latest.systolicMmHg ?? '—'}/${latest.diastolicMmHg ?? '—'}`
+                        : undefined,
+                      'mmHg',
+                    ],
+                    [
+                      'Pulse',
+                      latest.pulseBpm === undefined ? undefined : String(latest.pulseBpm),
+                      '/min',
+                    ],
+                    [
+                      'SpO₂',
+                      latest.spo2Percent === undefined ? undefined : String(latest.spo2Percent),
+                      '%',
+                    ],
+                    [
+                      'Respiratory rate',
+                      latest.respiratoryRate === undefined
+                        ? undefined
+                        : String(latest.respiratoryRate),
+                      '/min',
+                    ],
+                    [
+                      'Weight',
+                      latest.weightKg === undefined ? undefined : String(latest.weightKg),
+                      'kg',
+                    ],
+                  ] satisfies Observation[]
+                )
+                  .filter(([, value]) => value !== undefined)
+                  .map(([label, value, unit]) => (
+                    <div key={label} className="rounded-field bg-surface-container px-3 py-2.5">
+                      <dt className="text-[13px] text-ink-soft">{label}</dt>
+                      <dd className="mt-1 text-xl font-semibold">
+                        {value}
+                        <span className="ml-1 text-sm font-normal text-ink-soft">{unit}</span>
+                      </dd>
+                    </div>
+                  ))}
+              </dl>
+              {observations.length > 1 ? (
+                <p className="mt-2 text-xs text-ink-muted">
+                  Latest of {observations.length} sets today
+                </p>
+              ) : null}
+            </Panel>
+          ) : null}
 
-        {latest ? (
-          <Panel
-            title="Observations"
-            action={
-              <span className="text-xs text-ink-muted">
-                {time(latest.recordedOn)} ·{' '}
-                {chart.staffNames.get(
-                  chart.entries.find((entry) => entry.id === latest.id)?.createdBy ?? '',
-                ) ?? ''}
-              </span>
-            }
-          >
-            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
-              {(
-                [
-                  [
-                    'Temperature',
-                    latest.temperatureC === undefined ? undefined : `${latest.temperatureC} °C`,
-                  ],
-                  [
-                    'Blood pressure',
-                    latest.systolicMmHg || latest.diastolicMmHg
-                      ? `${latest.systolicMmHg ?? '—'}/${latest.diastolicMmHg ?? '—'} mmHg`
-                      : undefined,
-                  ],
-                  ['Pulse', latest.pulseBpm === undefined ? undefined : `${latest.pulseBpm}/min`],
-                  ['SpO₂', latest.spo2Percent === undefined ? undefined : `${latest.spo2Percent}%`],
-                  [
-                    'Respiratory rate',
-                    latest.respiratoryRate === undefined
-                      ? undefined
-                      : `${latest.respiratoryRate}/min`,
-                  ],
-                  ['Weight', latest.weightKg === undefined ? undefined : `${latest.weightKg} kg`],
-                ] as const
-              )
-                .filter(([, value]) => value !== undefined)
-                .map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-ink-soft">{label}</dt>
-                    <dd className="mt-0.5 text-base font-bold">{value}</dd>
+          {results.length ? (
+            <Panel title="Results">
+              <div className="space-y-4">
+                {results.map((result) => {
+                  const report = effectiveLabReport(result.entry, chart.entries);
+
+                  return (
+                    <article
+                      key={result.entry.id}
+                      className={`rounded-field border p-3 ${result.critical ? 'border-danger' : 'border-outline-soft'}`}
+                    >
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        {result.critical ? <Tag tone="danger">Critical</Tag> : null}
+                        {result.unreviewed ? (
+                          <Tag tone="amber">Not yet reviewed</Tag>
+                        ) : (
+                          <Tag tone="green">Reviewed</Tag>
+                        )}
+                        <span className="text-xs text-ink-muted">
+                          {visitDate(result.entry.createdOn)} · {author(result.entry)}
+                        </span>
+                      </div>
+                      {report ? (
+                        <PublishedLabReport
+                          entry={result.entry}
+                          entries={chart.entries}
+                          heading={`Laboratory report · ${result.entry.patientId}`}
+                          enteredBy={author(result.entry)}
+                        />
+                      ) : (
+                        <dl className="space-y-1 text-sm">
+                          {entryRows(result.entry, projected(result.encounterId))
+                            .filter((row) => row.value !== '—')
+                            .map((row) => (
+                              <div key={row.label}>
+                                <dt className="font-semibold text-ink-soft">{row.label}</dt>
+                                <dd className="whitespace-pre-wrap">{row.value}</dd>
+                              </div>
+                            ))}
+                        </dl>
+                      )}
+                      {result.unreviewed && canRecord ? (
+                        <TextAction onClick={() => onVisit(result.encounterId, true)}>
+                          Review in visit
+                        </TextAction>
+                      ) : null}
+                    </article>
+                  );
+                })}
+              </div>
+            </Panel>
+          ) : null}
+
+          {notes.length ? (
+            <Panel title="Notes">
+              <div className="space-y-3">
+                {notes.map((entry) => (
+                  <div key={entry.id} className="text-sm">
+                    {entryRows(entry)
+                      .filter((row) => row.value !== '—')
+                      .map((row) => (
+                        <p key={row.label}>
+                          <b>{row.label}:</b>{' '}
+                          <span className="whitespace-pre-wrap">{row.value}</span>
+                        </p>
+                      ))}
+                    <p className="mt-1 text-xs text-ink-muted">
+                      {time(entry.createdOn)} · {author(entry)}
+                    </p>
                   </div>
                 ))}
-            </dl>
-            {observations.length > 1 ? (
-              <p className="mt-2 text-xs text-ink-muted">
-                {observations.length} sets recorded today; latest shown.
-              </p>
+              </div>
+            </Panel>
+          ) : null}
+
+          <Summary
+            patientId={patientId}
+            chart={chart}
+            history={history}
+            appointments={appointments}
+            onHistory={onHistory}
+            onClinical={onClinical}
+            onVisit={onVisit}
+          />
+        </div>
+
+        {openVisits.length || pending.length ? (
+          <div className="min-w-0 space-y-4">
+            {openVisits.length ? (
+              <Panel
+                title={openVisits.length > 1 ? `${openVisits.length} open visits` : "Today's visit"}
+              >
+                <ul className="space-y-4">
+                  {openVisits.map((visit) => (
+                    <li key={visit.id}>
+                      <p className="font-semibold">{visit.title}</p>
+                      <p className="text-sm text-ink-soft">{visitDate(visit.openedOn)}</p>
+                      <div className="mt-2">
+                        <Tag tone="neutral">Next: {visit.nextAction}</Tag>
+                      </div>
+                      {openVisits.length > 1 ? (
+                        <Button
+                          variant="outlined"
+                          fullWidth={false}
+                          className="mt-3"
+                          onClick={() => onVisit(visit.id, canRecord)}
+                        >
+                          {canRecord ? 'Continue this visit' : 'View visit'}
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
             ) : null}
-          </Panel>
+
+            {pending.length ? (
+              <Panel title="Waiting for the laboratory">
+                <ul className="space-y-2 text-sm">
+                  {pending.map(({ test, visit }) => (
+                    <li key={visit.id + test} className="flex items-center justify-between gap-3">
+                      <span className="font-medium">{test}</span>
+                      <Tag tone="amber">Pending</Tag>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            ) : null}
+          </div>
         ) : null}
-
-        {results.length ? (
-          <Panel title="Results">
-            <div className="space-y-4">
-              {results.map((result) => {
-                const report = effectiveLabReport(result.entry, chart.entries);
-
-                return (
-                  <article
-                    key={result.entry.id}
-                    className={`rounded-field border p-3 ${result.critical ? 'border-danger' : 'border-outline-soft'}`}
-                  >
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
-                      {result.critical ? <Tag tone="danger">Critical</Tag> : null}
-                      {result.unreviewed ? (
-                        <Tag tone="amber">Not yet reviewed</Tag>
-                      ) : (
-                        <Tag tone="green">Reviewed</Tag>
-                      )}
-                      <span className="text-xs text-ink-muted">
-                        {visitDate(result.entry.createdOn)} · {author(result.entry)}
-                      </span>
-                    </div>
-                    {report ? (
-                      <PublishedLabReport
-                        entry={result.entry}
-                        entries={chart.entries}
-                        heading={`Laboratory report · ${result.entry.patientId}`}
-                        enteredBy={author(result.entry)}
-                      />
-                    ) : (
-                      <dl className="space-y-1 text-sm">
-                        {entryRows(result.entry, projected(result.encounterId))
-                          .filter((row) => row.value !== '—')
-                          .map((row) => (
-                            <div key={row.label}>
-                              <dt className="font-semibold text-ink-soft">{row.label}</dt>
-                              <dd className="whitespace-pre-wrap">{row.value}</dd>
-                            </div>
-                          ))}
-                      </dl>
-                    )}
-                    {result.unreviewed && canRecord ? (
-                      <TextAction onClick={() => onVisit(result.encounterId, true)}>
-                        Review in visit
-                      </TextAction>
-                    ) : null}
-                  </article>
-                );
-              })}
-            </div>
-          </Panel>
-        ) : null}
-
-        {pending.length ? (
-          <Panel title="Waiting for the laboratory">
-            <ul className="space-y-1 text-sm">
-              {pending.map(({ test, visit }) => (
-                <li key={visit.id + test}>
-                  <b>{test}</b>{' '}
-                  <span className="text-ink-soft">· ordered {visitDate(visit.openedOn)}</span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        ) : null}
-
-        {notes.length ? (
-          <Panel title="Notes">
-            <div className="space-y-3">
-              {notes.map((entry) => (
-                <div key={entry.id} className="text-sm">
-                  {entryRows(entry)
-                    .filter((row) => row.value !== '—')
-                    .map((row) => (
-                      <p key={row.label}>
-                        <b>{row.label}:</b> <span className="whitespace-pre-wrap">{row.value}</span>
-                      </p>
-                    ))}
-                  <p className="mt-1 text-xs text-ink-muted">
-                    {time(entry.createdOn)} · {author(entry)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </Panel>
-        ) : null}
-      </section>
-
-      <Summary
-        patientId={patientId}
-        chart={chart}
-        history={history}
-        appointments={appointments}
-        onHistory={onHistory}
-        onClinical={onClinical}
-        onVisit={onVisit}
-      />
+      </div>
     </div>
   );
 };
@@ -475,97 +504,68 @@ const Summary = ({
     .sort((a, b) => a.at.localeCompare(b.at))[0];
 
   return (
-    <section aria-labelledby="now-summary" className="mt-8">
-      <h3 id="now-summary" className="text-[22px] font-extrabold">
-        Summary
-      </h3>
-      <div className="grid gap-x-8 lg:grid-cols-2">
-        <Panel
-          title="Problems"
-          action={<TextAction onClick={() => onClinical('problem')}>Review problems</TextAction>}
-        >
-          {problems.length ? (
-            <ul className="space-y-1 text-sm">
-              {problems.map((event) => (
-                <li key={event.id}>
-                  <b>{clinicalTitle(event)}</b>{' '}
+    <section aria-label="Summary" className="space-y-4">
+      <Panel title="Summary">
+        <div>
+          <SummaryRow label="Problems" onOpen={() => onClinical('problem')}>
+            {problems.length ? (
+              problems.map((event) => (
+                <span key={event.id} className="block">
+                  <b className="font-semibold">{clinicalTitle(event)}</b>{' '}
                   <span className="text-ink-soft">· {String(event.values.status)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Muted>No ongoing problems recorded.</Muted>
-          )}
-        </Panel>
-        <Panel
-          title="Current medicines"
-          action={
-            <TextAction onClick={() => onClinical('medication')}>Review medicines</TextAction>
-          }
-        >
-          {medicines.length ? (
-            <ul className="space-y-1 text-sm">
-              {medicines.map((event) => (
-                <li key={event.id}>
-                  <b>{clinicalTitle(event)}</b>{' '}
+                </span>
+              ))
+            ) : (
+              <span className="text-ink-soft">None recorded</span>
+            )}
+          </SummaryRow>
+          <SummaryRow label="Current medicines" onOpen={() => onClinical('medication')}>
+            {medicines.length ? (
+              medicines.map((event) => (
+                <span key={event.id} className="block">
+                  <b className="font-semibold">{clinicalTitle(event)}</b>{' '}
                   <span className="text-ink-soft">
                     {[event.values.dose, event.values.frequency].filter(Boolean).join(' · ')}
                   </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Muted>No active medicines confirmed.</Muted>
-          )}
-        </Panel>
-        <Panel
-          title="Allergies"
-          action={<TextAction onClick={() => onClinical('allergy')}>Review allergies</TextAction>}
-        >
-          {allergies.length ? (
-            <ul className="space-y-1 text-sm">
-              {allergies.map((allergy, index) => (
-                <li key={`${allergy.allergen}-${index}`}>
-                  <b className="text-danger-strong">{allergy.allergen}</b>{' '}
+                </span>
+              ))
+            ) : (
+              <span className="text-ink-soft">None confirmed</span>
+            )}
+          </SummaryRow>
+          <SummaryRow label="Allergies" onOpen={() => onClinical('allergy')}>
+            {allergies.length ? (
+              allergies.map((allergy, index) => (
+                <span key={`${allergy.allergen}-${index}`} className="block">
+                  <b className="font-semibold text-danger-strong">{allergy.allergen}</b>{' '}
                   <span className="text-ink-soft">
                     · {allergy.reaction} · {allergy.verification}
                   </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Muted>No allergies recorded. Allergy status still needs clinical review.</Muted>
-          )}
-        </Panel>
-        <Panel
-          title="Last visit and next booking"
-          action={<TextAction onClick={() => onHistory('visits')}>All visits</TextAction>}
-        >
-          <div className="space-y-1 text-sm">
+                </span>
+              ))
+            ) : (
+              <span className="font-semibold text-amber-text">Not recorded</span>
+            )}
+          </SummaryRow>
+          <SummaryRow
+            label="Last visit"
+            onOpen={() => (last ? onVisit(last.id) : onHistory('visits'))}
+          >
             {last ? (
-              <p>
-                <b>Last visit:</b> {visitDate(last.openedOn)} · {last.title}{' '}
-                <button
-                  type="button"
-                  className="min-h-[36px] font-bold text-brand hover:underline"
-                  onClick={() => onVisit(last.id)}
-                >
-                  View
-                </button>
-              </p>
+              `${visitDate(last.openedOn)} · ${last.title}`
             ) : (
-              <Muted>No completed visits.</Muted>
+              <span className="text-ink-soft">None completed</span>
             )}
+          </SummaryRow>
+          <SummaryRow label="Next booking" onOpen={() => onHistory('appointments')}>
             {next ? (
-              <p>
-                <b>Next booking:</b> {next.when ?? visitDate(next.at)} · {next.reason}
-              </p>
+              `${next.when ?? visitDate(next.at)} · ${next.reason}`
             ) : (
-              <Muted>No upcoming booking.</Muted>
+              <span className="text-ink-soft">None booked</span>
             )}
-          </div>
-        </Panel>
-      </div>
+          </SummaryRow>
+        </div>
+      </Panel>
       <PatientIdentityPanel patientId={patientId} />
     </section>
   );

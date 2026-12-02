@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   activeAdmission,
   INPATIENT_STATUS,
@@ -112,6 +112,7 @@ export const WardCareWorkspace = ({ patientId }: { patientId: string }) => {
   const patient = usePatient(patientId);
   const toast = useToast();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const identities = useLiveQuery(useCallback(() => patientIdentityIds(patientId), [patientId]));
 
   const stays = (inpatient.data?.heads ?? [])
@@ -414,6 +415,21 @@ export const WardCareWorkspace = ({ patientId }: { patientId: string }) => {
     },
   ];
 
+  const noteAction = ACTIONS.find((a) => a.key === 'note');
+  const dischargeAction = ACTIONS.find((a) => a.key === 'discharge');
+
+  const stayMenu = [
+    ...ACTIONS.filter((a) => a.allowed && a.key !== 'note' && a.key !== 'discharge').map((a) => ({
+      label: a.label,
+      onSelect: () => start(a.key as WardAction),
+    })),
+    {
+      label: 'Bed, transfer & departure',
+      onSelect: () =>
+        navigate('/admissions?' + new URLSearchParams({ tab: 'inpatients', patient: patientId })),
+    },
+  ];
+
   const print = () => {
     const popup = window.open('', '_blank', 'width=800,height=900');
 
@@ -507,18 +523,31 @@ export const WardCareWorkspace = ({ patientId }: { patientId: string }) => {
     <section className="space-y-5" aria-label="Ward care">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold">Ward care</h2>
+          <h2 className="text-section-title">Ward care</h2>
           <p className="text-sm text-ink-soft">
-            {[
-              inpatient.data?.locations.find((l) => l.id === admission.wardId)?.name,
-              inpatient.data?.locations.find((l) => l.id === admission.bedId)?.name,
-            ]
-              .filter(Boolean)
-              .join(' · ') || 'Awaiting a bed'}
-            {active ? ` · Day ${day} of stay` : ` · ${INPATIENT_STATUS[admission.action]}`} ·{' '}
+            {active ? `Day ${day} of stay` : INPATIENT_STATUS[admission.action]} ·{' '}
             {inpatient.data?.units.find((u) => u.id === admission.receivingUnitId)?.name}
           </p>
         </div>
+        {data && active && writable ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {dischargeAction?.allowed ? (
+              <Button
+                variant="outlined"
+                fullWidth={false}
+                onClick={() => setDischarge(session('discharge'))}
+              >
+                {dischargeAction.label}
+              </Button>
+            ) : null}
+            {stayMenu.length ? <ActionMenu label="Add to stay" actions={stayMenu} /> : null}
+            {noteAction?.allowed ? (
+              <Button fullWidth={false} onClick={() => start('note')}>
+                {noteAction.label}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         {stays.length > 1 ? (
           <div className="w-64">
             <SelectField
@@ -566,7 +595,7 @@ export const WardCareWorkspace = ({ patientId }: { patientId: string }) => {
       {data ? (
         <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
           <section className="space-y-2" aria-label="Diagnosis">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">Diagnosis</h3>
+            <h3 className="text-card-title">Diagnosis</h3>
             <div className="rounded-card border border-outline-soft bg-white p-3">
               <p className="font-bold">
                 {diagnosisText || 'No diagnosis recorded during this stay yet'}
@@ -581,9 +610,7 @@ export const WardCareWorkspace = ({ patientId }: { patientId: string }) => {
           </section>
           <section className="space-y-2" aria-label="Latest observations">
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
-                Latest observations
-              </h3>
+              <h3 className="text-card-title">Latest observations</h3>
               {vitals[0] ? (
                 <span className="text-xs text-ink-muted">
                   {time(vitals[0].performedOn ?? vitals[0].createdOn)} ·{' '}
@@ -598,7 +625,7 @@ export const WardCareWorkspace = ({ patientId }: { patientId: string }) => {
                     key={label}
                     className="min-w-0 border-l border-outline-soft p-2 first:border-l-0"
                   >
-                    <p className="text-[11px] font-bold uppercase text-ink-muted">{label}</p>
+                    <p className="text-[13px] text-ink-soft">{label}</p>
                     <p className="text-lg font-bold tabular-nums">
                       {value ? `${value}${unit}` : '—'}
                     </p>
@@ -619,9 +646,7 @@ export const WardCareWorkspace = ({ patientId }: { patientId: string }) => {
 
       {data ? (
         <section className="space-y-2" aria-label="Current treatment">
-          <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
-            Current treatment
-          </h3>
+          <h3 className="text-card-title">Current treatment</h3>
           {!orders.length && !toReview.length ? (
             <p className="rounded-card border border-dashed border-outline p-3 text-sm text-ink-muted">
               No medicines are ordered on the ward yet.
@@ -738,9 +763,7 @@ export const WardCareWorkspace = ({ patientId }: { patientId: string }) => {
 
       {labOrders.length ? (
         <section className="space-y-2" aria-label="Tests and results">
-          <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
-            Tests and results
-          </h3>
+          <h3 className="text-card-title">Tests and results</h3>
           <ul className="divide-y divide-outline-soft rounded-card border border-outline-soft bg-white">
             {labOrders.map((encounter) => {
               const care = entries.filter((e) => e.encounterId === encounter.id);
@@ -786,31 +809,7 @@ export const WardCareWorkspace = ({ patientId }: { patientId: string }) => {
 
       {data && (writable || (!active && has('encounter:record') && wardCareSupported(context))) ? (
         <section className="space-y-2" aria-label="Actions">
-          <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">Actions</h3>
-          {active ? (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              {ACTIONS.filter((a) => a.allowed).map((a) => (
-                <button
-                  key={a.key}
-                  type="button"
-                  onClick={() =>
-                    a.key === 'discharge' ? setDischarge(session('discharge')) : start(a.key)
-                  }
-                  className="flex min-h-[64px] flex-col items-start justify-center rounded-card border-[1.5px] border-outline bg-white px-3 py-2 text-left hover:border-brand"
-                >
-                  <span className="font-bold text-brand">{a.label}</span>
-                  <span className="text-xs text-ink-muted">{a.hint}</span>
-                </button>
-              ))}
-              <Link
-                to={'/admissions?' + new URLSearchParams({ tab: 'inpatients', patient: patientId })}
-                className="flex min-h-[64px] flex-col items-start justify-center rounded-card border-[1.5px] border-outline bg-white px-3 py-2 hover:border-brand"
-              >
-                <span className="font-bold text-brand">Bed, transfer &amp; departure</span>
-                <span className="text-xs text-ink-muted">Move bed or record leaving</span>
-              </Link>
-            </div>
-          ) : (
+          {active ? null : (
             <Button
               variant="outlined"
               fullWidth={false}
@@ -877,9 +876,7 @@ export const WardCareWorkspace = ({ patientId }: { patientId: string }) => {
 
       {data?.events.some((e) => e.values.kind === 'discharge') ? (
         <section className="space-y-2">
-          <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
-            Discharge summaries
-          </h3>
+          <h3 className="text-card-title">Discharge summaries</h3>
           <div className="flex flex-wrap gap-2">
             {data.events
               .filter((e) => e.values.kind === 'discharge')
@@ -899,7 +896,7 @@ export const WardCareWorkspace = ({ patientId }: { patientId: string }) => {
       ) : null}
 
       <section className="space-y-2" aria-label="Stay history">
-        <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">Stay history</h3>
+        <h3 className="text-card-title">Stay history</h3>
         {!timeline.length && !query.loading ? (
           <p className="text-sm text-ink-muted">Nothing has been signed for this stay yet.</p>
         ) : null}

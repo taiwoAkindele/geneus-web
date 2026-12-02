@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { patientSexLabel } from '@shared';
-import { ActionMenu, Button, DataTable, Icon, SectionTabs, Tag, type TableColumn } from '@/ui';
+import {
+  Avatar,
+  Button,
+  DataTable,
+  Icon,
+  PageHeader,
+  SectionTabs,
+  StateMessage,
+  Tag,
+  type TableColumn,
+} from '@/ui';
 import { currentAge, searchPatients } from '@/modules/front-desk/search';
 import { useAuthorizationContext } from '@/session';
 import { useLiveQuery } from '@/data';
@@ -25,12 +35,14 @@ const day = (iso: string) =>
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
-const ALLERGY_TONE = {
-  severe: 'danger',
-  moderate: 'amber',
-  mild: 'neutral',
-  unknown: 'neutral',
-} as const;
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
 
 const Status = ({
   row,
@@ -68,15 +80,16 @@ const Status = ({
     );
   }
 
-  return <Tag>Not admitted</Tag>;
+  return <span className="text-ink-muted">—</span>;
 };
 
+/** The one fact on this list that must stand out: allergies, written with "!", never colour alone. */
 const Allergies = ({ summary }: { summary?: PatientClinicalSummary }) =>
   summary?.allergies.length ? (
     <div className="flex flex-wrap gap-1">
       {summary.allergies.map((a) => (
-        <Tag key={a.allergen} tone={ALLERGY_TONE[a.severity]}>
-          {a.allergen}
+        <Tag key={a.allergen} tone="danger">
+          ! {a.allergen}
           {a.severity === 'unknown' ? '' : ` · ${a.severity}`}
         </Tag>
       ))}
@@ -129,7 +142,7 @@ export const ClinicalPatientList = () => {
     );
 
   useEffect(() => {
-    document.title = 'Patients · Geneus Health';
+    document.title = 'Patient charts · Geneus Health';
   }, []);
 
   const rows = data.data?.rows ?? [];
@@ -157,13 +170,6 @@ export const ClinicalPatientList = () => {
       patientChartPath(row.patient.patientId, 'now', { from: CLINICAL_PATIENTS + '?' + params }),
     );
 
-  const details = (row: PatientDirectoryRow) =>
-    navigate(
-      patientChartPath(row.patient.patientId, 'details', {
-        from: CLINICAL_PATIENTS + '?' + params,
-      }),
-    );
-
   const sortKey = params.get('sort');
 
   const sort = ['patient', 'lastVisit'].includes(sortKey ?? '')
@@ -176,22 +182,27 @@ export const ClinicalPatientList = () => {
       label: 'Patient',
       sortValue: (row) => row.patient.fullName,
       render: (row) => (
-        <div className="min-w-[140px] max-w-[260px]">
-          <button
-            type="button"
-            className="min-h-0 text-left text-sm font-bold text-brand underline"
-            onClick={() => chart(row)}
-          >
-            {row.patient.fullName}
-          </button>
-          <p className="text-xs text-ink-soft">
-            <span className="break-all font-mono">{row.patient.patientId}</span> ·{' '}
-            {currentAge(row.patient) ?? 'Age not recorded'} · {patientSexLabel(row.patient.sex)}
-          </p>
-          <div className="mt-2 space-y-2 md:hidden">
-            <Allergies summary={clinical?.get(row.patient.id)} />
-            <div>
-              <Status row={row} summary={clinical?.get(row.patient.id)} />
+        <div className="flex min-w-[180px] max-w-[300px] items-start gap-3">
+          <Avatar size="sm" tone="green" className="h-9 w-9 text-xs">
+            {initialsOf(row.patient.fullName)}
+          </Avatar>
+          <div className="min-w-0">
+            <button
+              type="button"
+              className="min-h-0 text-left text-sm font-semibold text-ink hover:underline"
+              onClick={() => chart(row)}
+            >
+              {row.patient.fullName}
+            </button>
+            <p className="text-xs text-ink-soft">
+              <span className="break-all font-mono">{row.patient.patientId}</span> ·{' '}
+              {currentAge(row.patient) ?? 'Age not recorded'} · {patientSexLabel(row.patient.sex)}
+            </p>
+            <div className="mt-2 space-y-2 md:hidden">
+              <Allergies summary={clinical?.get(row.patient.id)} />
+              <div>
+                <Status row={row} summary={clinical?.get(row.patient.id)} />
+              </div>
             </div>
           </div>
         </div>
@@ -205,18 +216,16 @@ export const ClinicalPatientList = () => {
     },
     {
       key: 'problems',
-      label: 'Active problems',
+      label: 'Problems',
       className: 'hidden lg:table-cell',
       render: (row) => {
         const problems = clinical?.get(row.patient.id)?.problems ?? [];
 
         return problems.length ? (
-          <div className="flex flex-wrap gap-1">
-            {problems.slice(0, 2).map((p) => (
-              <Tag key={p}>{p}</Tag>
-            ))}
-            {problems.length > 2 ? <Tag>+{problems.length - 2}</Tag> : null}
-          </div>
+          <span>
+            {problems.slice(0, 2).join(', ')}
+            {problems.length > 2 ? ` +${problems.length - 2}` : ''}
+          </span>
         ) : (
           <span className="text-ink-soft">None recorded</span>
         );
@@ -224,7 +233,7 @@ export const ClinicalPatientList = () => {
     },
     {
       key: 'status',
-      label: 'Status',
+      label: 'Visit',
       className: 'hidden md:table-cell',
       render: (row) => <Status row={row} summary={clinical?.get(row.patient.id)} />,
     },
@@ -235,24 +244,6 @@ export const ClinicalPatientList = () => {
       sortValue: (row) => row.lastVisit?.openedOn ?? '',
       render: (row) =>
         row.lastVisit ? day(row.lastVisit.openedOn) : <span className="text-ink-soft">—</span>,
-    },
-    {
-      key: 'actions',
-      label: 'Actions',
-      align: 'right',
-      className: 'w-[6%]',
-      render: (row) => (
-        <ActionMenu
-          compact
-          openOnHover
-          label={`Actions for ${row.patient.fullName}`}
-          title={row.patient.fullName}
-          actions={[
-            { label: 'View chart', onSelect: () => chart(row) },
-            { label: 'View details', onSelect: () => details(row) },
-          ]}
-        />
-      ),
     },
   ];
 
@@ -286,30 +277,21 @@ export const ClinicalPatientList = () => {
             set({ sort: value.key, descending: value.descending ? '1' : '0', page: '' })
           }
           columns={columns}
+          onRowOpen={chart}
         />
       );
     }
 
-    return (
-      <p className="rounded-field border border-dashed border-outline p-6">
-        {rows.length
-          ? 'No patients match this search.'
-          : 'No patients registered on this device yet.'}
-      </p>
-    );
+    if (rows.length) {
+      return <StateMessage kind="no-results" title="No patients match this search" />;
+    }
+
+    return <StateMessage kind="empty" title="No patients on this device yet" />;
   };
 
   return (
-    <div className="min-h-screen space-y-5 bg-white px-4 py-5 md:px-8">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-[28px] font-extrabold">Patients</h1>
-        {context.permissions.includes('patient:create') ? (
-          <Button fullWidth={false} onClick={() => navigate('/patients/new')}>
-            <Icon name="plus" className="h-4 w-4" />
-            Register patient
-          </Button>
-        ) : null}
-      </header>
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 py-5 md:px-7 md:py-7">
+      <PageHeader title="Patient charts" className="mb-0" />
       <SectionTabs
         label="Patient care type"
         value={care}
@@ -325,10 +307,10 @@ export const ClinicalPatientList = () => {
         ]}
       />
       <div>
-        <label htmlFor="clinical-patient-search" className="mb-2 block text-sm font-bold">
+        <label htmlFor="clinical-patient-search" className="sr-only">
           Search patients
         </label>
-        <div className="flex min-h-[52px] items-center gap-3 rounded-field border border-outline px-4">
+        <div className="flex items-center gap-3 rounded-field border border-outline bg-surface-raised px-3">
           <Icon name="search" className="h-5 w-5 shrink-0 text-ink-soft" />
           <input
             id="clinical-patient-search"
